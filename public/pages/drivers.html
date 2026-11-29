@@ -304,7 +304,7 @@ body.dark-mode .avatar{background:linear-gradient(145deg,var(--gold-d),var(--gol
 <script>
 (function () {
   'use strict';
-  var vehicleId = null, vehicleName = '', vehicleAssignment = '', vehiclePlateNumber = '';
+  var vehicleId = null, vehicleName = '', vehicleAssignment = '', vehiclePlateNumber = '', vehicleData = null;
   var allDrivers = [], filteredDrivers = [], editingId = null, pendingDelete = null;
 
   function $(s) { return document.querySelector(s); }
@@ -388,6 +388,7 @@ body.dark-mode .avatar{background:linear-gradient(145deg,var(--gold-d),var(--gol
       var v = vehicles.find(function (x) { return String(x.id || x._id) === String(vehicleId); });
       
       if (v) {
+        vehicleData = v;
         vehicleName = v.plateNumber || v.name || 'وسيلة';
         vehiclePlateNumber = v.num || v.plateNumber || 'غير محدد';
         vehicleAssignment = v.supplyPlace || v.zone || v.region || '—';
@@ -677,7 +678,22 @@ body.dark-mode .avatar{background:linear-gradient(145deg,var(--gold-d),var(--gol
   };
 
   /* ── Print ── */
-  window.printDrivers = function () {
+  // صورة الوسيلة الرئيسية (⭐) — للطباعة فقط
+  function vehiclePhotoUrl() {
+    var v = vehicleData || {}, im = Array.isArray(v.images) ? v.images : [];
+    var pr = im.filter(function (x) { return x && x.isPrimary; })[0] || im[0] || v.primaryImage;
+    var u = pr ? (typeof pr === 'string' ? pr : (pr.url || pr.thumbUrl || pr.secure_url || '')) : (v.image || v.photo || v.imageUrl || '');
+    return /^(https?:\/\/|\/|data:image\/)/i.test(u || '') ? u : '';
+  }
+
+  window.printDrivers = async function () {
+    // تحديث بيانات الوسيلة وحالتها قبل الطباعة (فتختفي شارة الصيانة فور العودة إلى «صالحة»)
+    try {
+      var rf = await fetch('/api/vehicles', { headers: headers(), credentials: 'include' });
+      var lf = await rf.json(); lf = Array.isArray(lf) ? lf : (lf.vehicles || []);
+      var fv = lf.find(function (x) { return String(x.id || x._id) === String(vehicleId); });
+      if (fv) vehicleData = fv;
+    } catch (e) {}
     var data = filteredDrivers.length ? filteredDrivers : allDrivers;
     if (!data.length) { toast('لا يوجد سائقون للطباعة', 'error'); return; }
     
@@ -687,6 +703,19 @@ body.dark-mode .avatar{background:linear-gradient(145deg,var(--gold-d),var(--gol
 
     var printData = {
       type: 'drivers',
+      vessel: {
+        label: 'الوسيلة',
+        name: (vehicleData && (vehicleData.name || vehicleData.plateNumber)) || vehicleName || '',
+        num: vehiclePlateNumber && vehiclePlateNumber !== 'غير محدد' ? vehiclePlateNumber : '',
+        photo: vehiclePhotoUrl(),
+        status: String((vehicleData && vehicleData.status) || '').trim(),
+        details: [
+          ['عدد السائقين', data.length],
+          ['الإدارة / مكان التعيين', vehicleAssignment && vehicleAssignment !== '—' ? vehicleAssignment : ''],
+          ['نوع الوسيلة', (vehicleData && (vehicleData.type || vehicleData.category || vehicleData.cat)) || ''],
+          ['المنطقة', (vehicleData && vehicleData.region) || '']
+        ]
+      },
       title: 'سائقو الوسيلة — ' + (vehicleName || ''),
       subtitle: 'Drivers Registry',
       sectionTitle: parts.join(' — '),
