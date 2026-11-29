@@ -709,7 +709,7 @@ body.exporting .snapshot-body { width: 1600px !important; }
             const stt = String(vz.status || '').trim();
             const ribbon = stt === 'صيانة'
                 ? ['#d97706', '#92400e', '🔧 المركب حالياً تحت الصيانة — لا يعمل']
-                : (stt === 'معطب' ? ['#dc2626', '#7f1d1d', '⚠️ المركب حالياً معطّب — لا يعمل'] : null);
+                : (/^معطب/.test(stt) ? ['#dc2626', '#7f1d1d', '⚠️ المركب حالياً معطّب — لا يعمل'] : null);
             const ribbonHtml = ribbon
                 ? `<div style="position:absolute;left:0;right:0;bottom:0;${fill(ribbon[0])}color:#fff;border-top:.5mm solid ${ribbon[1]};text-align:center;font-size:8.5pt;font-weight:900;padding:1.6mm 1mm;">${ribbon[2]}</div>
                    <div style="position:absolute;inset:0;border:.9mm solid ${ribbon[0]};pointer-events:none;"></div>`
@@ -718,7 +718,7 @@ body.exporting .snapshot-body { width: 1600px !important; }
             html += `<section style="margin:2mm 12mm 3mm;display:flex;gap:0;border:.35mm solid #cbd5e1;border-radius:2.5mm;overflow:hidden;background:#fff;break-inside:avoid;page-break-inside:avoid;">
                 <div style="width:66mm;height:40mm;flex:none;position:relative;${fill('#f1f5f9')}display:flex;align-items:center;justify-content:center;border-left:1.2mm solid #c9a227;overflow:hidden;">${photoHtml}${ribbonHtml}</div>
                 <div style="flex:1;min-width:0;padding:3mm 5mm;display:flex;flex-direction:column;justify-content:center;">
-                    <div style="font-size:7.5pt;color:#64748b;font-weight:800;letter-spacing:.3mm;">الوسيلة البحرية</div>
+                    <div style="font-size:7.5pt;color:#64748b;font-weight:800;letter-spacing:.3mm;">${esc(vz.label || 'الوسيلة البحرية')}</div>
                     <div style="font-size:15pt;color:#0f2744;font-weight:900;line-height:1.25;margin:.5mm 0 1.5mm;">${esc(vz.name || '—')}</div>
                     <div style="display:inline-block;align-self:flex-start;${fill('#0f2744')}color:#fff;border-bottom:.6mm solid #c9a227;padding:.8mm 3.5mm;border-radius:1.5mm;font-size:9.5pt;font-weight:800;margin-bottom:2.2mm;">رقم الوسيلة: ${esc(vz.num || '—')}</div>
                     <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:1mm 6mm;">
