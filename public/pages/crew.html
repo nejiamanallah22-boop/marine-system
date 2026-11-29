@@ -1164,6 +1164,7 @@ textarea.form-control { resize: vertical; min-height: 78px; line-height: 1.6; }
     // ═══════════════════════════════════════════════════════════
     var vesselId = null;
     var vesselName = '';
+    var vesselData = null;
     var allCrew = [];
     var editingId = null;
 
@@ -1251,6 +1252,7 @@ textarea.form-control { resize: vertical; min-height: 78px; line-height: 1.6; }
                 return String(x._id || x.id) === String(vesselId);
             });
             if (v) {
+                vesselData = v;
                 vesselName = v.name || v.num || 'مركب';
                 var label = vesselName;
                 if (v.num) label += ' • رقم: ' + v.num;
@@ -1639,7 +1641,23 @@ textarea.form-control { resize: vertical; min-height: 78px; line-height: 1.6; }
     // ═══════════════════════════════════════════════════════════
     // 🖨️ Print
     // ═══════════════════════════════════════════════════════════
-    window.printCrew = function() {
+    // صورة المركب الرئيسية (⭐) من سجل الوسيلة — للطباعة فقط
+    function vesselPhotoUrl() {
+        var v = vesselData || {}, im = Array.isArray(v.images) ? v.images : [];
+        var pr = im.filter(function (x) { return x && x.isPrimary; })[0] || im[0];
+        var u = pr ? (typeof pr === 'string' ? pr : (pr.url || pr.thumbUrl || pr.secure_url || '')) : (v.image || v.photo || v.imageUrl || '');
+        return /^(https?:\/\/|\/|data:image\/)/i.test(u || '') ? u : '';
+    }
+
+    window.printCrew = async function() {
+        // تحديث حالة المركب قبل الطباعة (حتى تختفي شارة الصيانة فور العودة إلى «صالح»)
+        try {
+            var rf = await fetch('/api/vessels', { headers: { 'Authorization': 'Bearer ' + getToken() } });
+            var lst = await rf.json();
+            lst = Array.isArray(lst) ? lst : (lst.vessels || lst.data || lst.items || []);
+            var fv = lst.find(function (x) { return String(x._id || x.id) === String(vesselId); });
+            if (fv) vesselData = fv;
+        } catch (e) {}
         if (!allCrew.length) {
             toast('لا يوجد أفراد للطباعة', 'error');
             return;
@@ -1689,6 +1707,18 @@ textarea.form-control { resize: vertical; min-height: 78px; line-height: 1.6; }
 
         var printData = {
             type: 'crew',
+            vessel: {
+                name: vesselName,
+                num: (vesselData && (vesselData.num || vesselData.number)) || '',
+                photo: vesselPhotoUrl(),
+                status: String((vesselData && vesselData.status) || '').trim(),
+                details: [
+                    ['عدد أفراد الطاقم', allCrew.length],
+                    ['المنطقة', (vesselData && vesselData.region) || ''],
+                    ['نوع الوسيلة', (vesselData && (vesselData.type || vesselData.category || vesselData.vesselType)) || ''],
+                    ['الفرقة / المركز', (vesselData && (vesselData.unit || vesselData.station || vesselData.base || vesselData.port)) || '']
+                ]
+            },
             title: 'طاقم الوسيلة — ' + vesselName,
             subtitle: 'Crew Registry',
             sectionTitle: 'قائمة أفراد الطاقم',
