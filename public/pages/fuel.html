@@ -511,6 +511,7 @@ td.d{color:var(--t1)}
         standards.source = standards.standardSource || standards.source || 'learning';
         standards.minRequired = Number(standards.standardMinRequired || standards.minRequired) || 3;
         if (standards.standardRate > 35 || standards.basedOn < standards.minRequired) standards.standardRate = 0;
+        if (!standards.serverVersion) setTimeout(function () { toast('⚠️ السيرفر يعمل بنسخة قديمة من routes/fuel.js: لن تُحفظ المحركات المتعددة ولا المعادلة الجديدة. ارفع fuel-routes-v8.js وأعد النشر على Render.', 'error'); }, 1200);
         if (!vesselTitle && standards.vesselName) { vesselTitle = standards.vesselName; $('vesselName').innerHTML = '<i class="fas fa-anchor"></i> ' + esc(vesselTitle); }
       } else { ready = false; }
     } catch (e) { ready = false; }
@@ -548,6 +549,7 @@ td.d{color:var(--t1)}
       ['سعر اللتر (غزوال / بنزين)', '1.998 / 2.525 د.ت'],
       ['الاستهلاك المعياري', std > 0 && std < 100 ? fmt(std, 2) + ' لتر/س' : 'قيد التعلّم (' + (standards.basedOn || 0) + ' / ' + (standards.minRequired || 3) + ' وثائق)']
     ];
+    chips.push(['نسخة السيرفر', standards.serverVersion ? '✅ محدَّثة (' + standards.serverVersion + ')' : '⚠️ قديمة — لا تحفظ المحركات المتعددة']);
     chips.unshift(['الوسيلة', (vesselNameNow() || '—') + (vesselNumNow() ? ' · رقم ' + vesselNumNow() : ' · الرقم غير مسجَّل')]);
     if (v.engineRight) chips.push([engCountNow() >= 2 ? 'المحرك الأيمن' : 'المحرك', String(v.engineRight)]);
     if (engCountNow() === 3 && v.engineCenter) chips.push(['المحرك الأوسط', String(v.engineCenter)]);
@@ -1430,7 +1432,8 @@ td.d{color:var(--t1)}
     return o + '</svg>';
   }
 
-  function printFuel(onlyId) {
+  async function printFuel(onlyId) {
+    try { var fr = await fetchVesselOne(); if (fr) vesselData = Object.assign({}, vesselData || {}, fr); } catch (e) {}
     try {
       onlyId = typeof onlyId === 'string' ? onlyId : '';
       if (!allDocs.length) return toast('لا توجد وثائق للطباعة', 'info');
@@ -1531,13 +1534,30 @@ td.d{color:var(--t1)}
           { title: 'تفسير الكميات: المسلَّم = المحاسَب' + (cdocs.length < n ? ' (آخر ' + cdocs.length + ' وثيقة)' : ''), svg: svgBalance(cdocs) }
         ];
       }
+      function vesselPhotoUrl() {
+        var v = vesselData || {}, im = Array.isArray(v.images) ? v.images : [];
+        var pr = im.filter(function (x) { return x && x.isPrimary; })[0] || im[0];
+        var u = pr ? (typeof pr === 'string' ? pr : (pr.url || pr.thumbUrl || pr.secure_url || '')) : (v.image || v.photo || v.imageUrl || '');
+        return /^(https?:\/\/|\/|data:image\/)/i.test(u || '') ? u : '';
+      }
+      var vesselCard = {
+        name: vname0, num: vnum0, photo: vesselPhotoUrl(),
+        status: String((vesselData && vesselData.status) || '').trim(),
+        details: [
+          ['عدد المحركات', engN === 3 ? 'ثلاثة' : engN === 2 ? 'محركان' : 'محرك واحد'],
+          ['سعة الخزان', (vesselData && vesselData.tankCapacity) ? fmt(vesselData.tankCapacity, 0) + ' لتر' : ''],
+          ['نوع الوسيلة', (vesselData && (vesselData.type || vesselData.category || vesselData.vesselType)) || ''],
+          ['الفرقة / المركز', (vesselData && (vesselData.unit || vesselData.station || vesselData.base || vesselData.port)) || '']
+        ]
+      };
       var printData = {
         type: 'fuel',
-        title: onlyId ? 'بطاقة وثيقة التزود بالمحروقات' : 'كشف المحروقات',
+        vessel: vesselCard,
+        title: onlyId ? 'بطاقة وثيقة تموين بالمحروقات' : 'كشف المحروقات',
         subtitle: 'Fuel Consumption Statement',
         sectionTitle: 'الوسيلة: ' + vname + '  ·  رقم الوسيلة: ' + vnum0 + '  ·  ' + (onlyId ? 'وثيقة بتاريخ ' + ldate(docs[0].date) + (docs[0].documentNumber ? ' · رقم ' + docs[0].documentNumber : '') : periodLabel(docs)) + '  ·  المعيار المعتمد: ' + (hasStd ? fmt(std, 2) + ' لتر/س' : 'قيد التعلّم') + '  ·  عدد الوثائق: ' + n,
         stats: stats, tables: tables, charts: charts,
-        signatures: ['  رأي رئيس قسم التجهيز', 'رأي رئيس الإدارة الفرعية للوسائل البحرية', 'رأي مدير إدارة إسناد الوحدات البحرية']
+        signatures: ['رأي رئيس قسم التجهيز', 'رأي رئيس إدارة', 'رأي مدير إدارة']
       };
       localStorage.setItem('print_data', JSON.stringify(printData));
       window.open('/print.html?type=fuel&key=print_data', '_blank');
