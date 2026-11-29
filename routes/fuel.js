@@ -17,6 +17,8 @@ let authenticateAccessToken, csrfProtection, normalizeRole = r => String(r || ''
 let addLog = async () => {};
 const csrf = (req, res, next) => csrfProtection(req, res, next);
 
+const SERVER_VERSION = 'fuel-v8-3engines';
+console.log('✅ [FUEL] ' + SERVER_VERSION + ' loaded');
 const PRICES = { gasoil: 1.998, benzine: 2.525 };
 const MAX_SENSIBLE_RATE = 35;
 
@@ -377,6 +379,7 @@ router.get('/standards/:boatId', async (req, res) => {
       standardSource: sd.source, standardBasedOn: sd.basedOn,
       standardMinRequired: sd.minRequired,
       vesselName: v.name || '', vesselNum: v.num || '',
+      serverVersion: SERVER_VERSION,
       basedOn: sd.basedOn, source: sd.source,
       manualRate: Number(v.standardRate) || 0, fuelPrice: PRICES.gasoil
     });
