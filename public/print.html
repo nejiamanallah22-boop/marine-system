@@ -728,6 +728,14 @@ body.exporting .snapshot-body { width: 1600px !important; }
             </section>`;
         }
 
+        // شارة السرية + شريط العنوان لوضع الجداول (اختياريان — لا يظهران إلا إذا طلبتهما الصفحة)
+        if (typeof data.classification === 'string' && data.classification.trim()) {
+            html += `<div style="margin:1mm 12mm 2mm;${fill('#b91c1c')}color:#ffffff;text-align:center;font-weight:900;font-size:9.5pt;padding:1.7mm 3mm;border-radius:1.5mm;letter-spacing:.3mm;border:.3mm solid #7f1d1d;">🔒 ${esc(data.classification.trim())}</div>`;
+        }
+        if (data.showSection === true && Array.isArray(data.tables) && data.tables.length) {
+            html += `<div style="padding:2.2mm 5mm;${fill('#e6edf7')}color:#0f2744;font-size:9.5pt;font-weight:800;border-right:1.2mm solid #c9a227;margin:0 12mm 1mm;">${esc(section)}</div>`;
+        }
+
         const hasTables = Array.isArray(data.tables) && data.tables.length;
         if (!hasTables) {
         html += `<div style="padding:2.5mm 5mm;${fill('#0f2744')}color:#ffffff;font-size:10pt;font-weight:800;border-bottom:2.5px solid #c9a227;margin:0 12mm;break-after:avoid;">${esc(section)}</div>`;
