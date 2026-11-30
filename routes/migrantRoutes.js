@@ -1,333 +1,315 @@
-// routes/migrantRoutes.js
+/**
+ * routes/guidance.js — الإرشاد البحري: سجل المنظِّمين والوسطاء وملفات عمليات الهجرة
+ *
+ * - الأشخاص:   GET/POST /api/guidance/persons  ·  PUT/DELETE /api/guidance/persons/:id
+ * - العمليات:  GET/POST /api/guidance/operations  ·  PUT/DELETE /api/guidance/operations/:id
+ * - القوائم:   GET /api/guidance/meta
+ *
+ * الصلاحيات: القراءة لكل مستخدم موثَّق · الكتابة admin/manager/editor/maintenance_unit · الحذف admin/manager.
+ * النطاق: غير المسؤول (إن كان له إقليم) يرى ويكتب في إقليمه فقط.
+ * التسجيل في server.js — بجانب سطر routes/fuel:
+ *     require('./routes/guidance')(app, { authenticateAccessToken, csrfProtection, normalizeRole, addSystemLog });
+ */
 const express = require('express');
 const router = express.Router();
-const Migrant = require('../models/Migrant');
-const { uploadImage, uploadFile } = require('../config/multer');
-const XLSX = require('xlsx');
-const cloudinary = require('../config/cloudinary');
+const mongoose = require('mongoose');
 
-// ==========================================================
-// 1. الإحصائيات
-// ==========================================================
-router.get('/api/migrants/stats', async (req, res) => {
-    try {
-        const [total, wanted, underWatch, detained, highRisk] = await Promise.all([
-            Migrant.countDocuments(),
-            Migrant.countDocuments({ securityStatus: 'مطلوب أمنياً' }),
-            Migrant.countDocuments({ securityStatus: 'تحت المراقبة' }),
-            Migrant.countDocuments({ securityStatus: 'محبوس' }),
-            Migrant.countDocuments({ riskLevel: { $in: ['عالي', 'حرج'] } })
-        ]);
-        res.json({ total, wanted, underWatch, detained, highRisk });
-    } catch (error) {
-        res.status(500).json({ message: 'فشل جلب الإحصائيات', error: error.message });
+let authenticateAccessToken, csrfProtection, normalizeRole = r => String(r || '');
+let addLog = async () => {};
+const csrf = (req, res, next) => csrfProtection(req, res, next);
+
+const SERVER_VERSION = 'guidance-v1';
+
+const WRITE_ROLES = ['admin', 'manager', 'editor', 'maintenance_unit'];
+const DELETE_ROLES = ['admin', 'manager'];
+const PRIVILEGED = ['admin', 'manager'];
+
+const ROLES = ['منظّم', 'وسيط', 'ممّول', 'ناقل برّي', 'مزوّد وسيلة بحرية', 'مرشد / قبطان', 'أخرى'];
+const STATUSES = ['نشط', 'موقوف', 'مبحوث عنه', 'مفرج عنه', 'محال على القضاء', 'مجهول المكان', 'متوفى'];
+const DANGERS = ['منخفض', 'متوسط', 'مرتفع'];
+const RELIABILITY = ['مؤكدة', 'محتملة', 'غير مؤكدة'];
+const OUTCOMES = ['اعتراض في البحر', 'إنقاذ', 'إحباط قبل الإبحار', 'غرق / حادث', 'وصول للوجهة', 'أخرى'];
+const GENDERS = ['ذكر', 'أنثى'];
+
+/* ───────────── النماذج ───────────── */
+const S = mongoose.Schema;
+const personSchema = new S({
+  fileNo: { type: String, index: true, unique: true, sparse: true },
+  firstName: { type: String, required: true, trim: true, maxlength: 60 },
+  lastName: { type: String, required: true, trim: true, maxlength: 60 },
+  alias: { type: String, default: '', maxlength: 80 },
+  fatherName: { type: String, default: '', maxlength: 60 },
+  motherName: { type: String, default: '', maxlength: 80 },
+  gender: { type: String, enum: GENDERS.concat(['']), default: '' },
+  birthDate: Date,
+  birthPlace: { type: String, default: '', maxlength: 80 },
+  nationality: { type: String, default: 'تونسية', maxlength: 40 },
+  cin: { type: String, default: '', index: true, maxlength: 30 },
+  passportNo: { type: String, default: '', maxlength: 30 },
+  phones: [String],
+  address: { type: String, default: '', maxlength: 200 },
+  profession: { type: String, default: '', maxlength: 80 },
+  role: { type: String, enum: ROLES, required: true },
+  roleDetail: { type: String, default: '', maxlength: 300 },
+  networkName: { type: String, default: '', maxlength: 100 },
+  region: { type: String, default: '', index: true, maxlength: 80 },
+  zone: { type: String, default: '', maxlength: 80 },
+  departurePoint: { type: String, default: '', maxlength: 120 },
+  status: { type: String, enum: STATUSES, default: 'نشط' },
+  danger: { type: String, enum: DANGERS, default: 'متوسط' },
+  wanted: { type: Boolean, default: false },
+  caseNumber: { type: String, default: '', maxlength: 60 },
+  court: { type: String, default: '', maxlength: 100 },
+  arrestDate: Date,
+  vehiclesUsed: { type: String, default: '', maxlength: 300 },
+  accounts: { type: String, default: '', maxlength: 300 },
+  sourceInfo: { type: String, default: '', maxlength: 300 },
+  reliability: { type: String, enum: RELIABILITY.concat(['']), default: '' },
+  links: [{ personId: { type: String, maxlength: 40 }, relation: { type: String, maxlength: 60 }, _id: false }],
+  notes: { type: String, default: '', maxlength: 3000 },
+  createdBy: String, createdByName: String,
+  editedBy: String, editedByName: String, editedAt: Date, editCount: { type: Number, default: 0 },
+  history: { type: Array, default: [] }
+}, { timestamps: true, minimize: false });
+
+const opSchema = new S({
+  opNo: { type: String, index: true, unique: true, sparse: true },
+  date: { type: Date, required: true, index: true },
+  region: { type: String, default: '', index: true, maxlength: 80 },
+  zone: { type: String, default: '', maxlength: 80 },
+  departurePoint: { type: String, default: '', maxlength: 120 },
+  destination: { type: String, default: '', maxlength: 80 },
+  craftType: { type: String, default: '', maxlength: 80 },
+  enginesCount: { type: Number, default: 0, min: 0, max: 20 },
+  migrantsTotal: { type: Number, default: 0, min: 0, max: 100000 },
+  intercepted: { type: Number, default: 0, min: 0, max: 100000 },
+  rescued: { type: Number, default: 0, min: 0, max: 100000 },
+  deceased: { type: Number, default: 0, min: 0, max: 100000 },
+  missing: { type: Number, default: 0, min: 0, max: 100000 },
+  nationalities: { type: String, default: '', maxlength: 200 },
+  outcome: { type: String, enum: OUTCOMES, default: 'اعتراض في البحر' },
+  unit: { type: String, default: '', maxlength: 120 },
+  participants: [{ personId: { type: String, maxlength: 40 }, role: { type: String, maxlength: 40 }, _id: false }],
+  notes: { type: String, default: '', maxlength: 3000 },
+  createdBy: String, createdByName: String,
+  editedBy: String, editedAt: Date, editCount: { type: Number, default: 0 }
+}, { timestamps: true });
+
+const Person = mongoose.models.GuidancePerson || mongoose.model('GuidancePerson', personSchema);
+const Operation = mongoose.models.GuidanceOperation || mongoose.model('GuidanceOperation', opSchema);
+
+/* ───────────── مساعدات ───────────── */
+const roleOf = req => normalizeRole(req.user && req.user.role);
+const isPrivileged = req => PRIVILEGED.includes(roleOf(req));
+const canWrite = req => WRITE_ROLES.includes(roleOf(req));
+const canDelete = req => DELETE_ROLES.includes(roleOf(req));
+const isOid = s => typeof s === 'string' && /^[a-f0-9]{24}$/i.test(s);
+const fail = (res, err, where) => { console.error('❌ [GUIDANCE] ' + where + ':', err && err.message); res.status(500).json({ error: 'خطأ في الخادم' }); };
+
+// غير المسؤول المرتبط بإقليم يرى إقليمه فقط
+const scope = req => (!isPrivileged(req) && req.user && req.user.region) ? { region: req.user.region } : {};
+const inScope = (req, doc) => isPrivileged(req) || !(req.user && req.user.region) || doc.region === req.user.region;
+
+const str = (v, max) => (typeof v === 'string' ? v : (v == null ? '' : String(v))).replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, max);
+const long = (v, max) => (typeof v === 'string' ? v : '').replace(/[<>]/g, '').trim().slice(0, max);
+const oneOf = (v, list, dflt) => (list.includes(v) ? v : dflt);
+const num = (v, max) => { const x = Math.floor(Number(v)); return Number.isFinite(x) && x >= 0 ? Math.min(x, max) : 0; };
+function date(v, { min = '1900-01-01', allowFuture = false } = {}) {
+  if (v == null || v === '') return { value: null };
+  const d = new Date(v);
+  if (isNaN(d) || d.getTime() < new Date(min).getTime() || (!allowFuture && d.getTime() > Date.now() + 864e5)) return { err: true };
+  return { value: d };
+}
+
+function parsePerson(b) {
+  const firstName = str(b.firstName, 60), lastName = str(b.lastName, 60);
+  if (!firstName) return { err: 'الاسم مطلوب' };
+  if (!lastName) return { err: 'اللقب مطلوب' };
+  if (!ROLES.includes(b.role)) return { err: 'دور الشخص غير صالح' };
+  const bd = date(b.birthDate); if (bd.err) return { err: 'تاريخ الولادة غير صالح' };
+  const ad = date(b.arrestDate, { min: '2000-01-01' }); if (ad.err) return { err: 'تاريخ الإيقاف غير صالح' };
+  const phones = (Array.isArray(b.phones) ? b.phones : String(b.phones || '').split(/[,;،\n]+/))
+    .map(p => String(p).replace(/[^\d+]/g, '').slice(0, 20)).filter(p => p.length >= 6).slice(0, 6);
+  const links = (Array.isArray(b.links) ? b.links : []).slice(0, 30)
+    .map(l => ({ personId: str(l && l.personId, 40), relation: str(l && l.relation, 60) })).filter(l => l.personId);
+  const status = oneOf(b.status, STATUSES, 'نشط');
+  return {
+    data: {
+      firstName, lastName, alias: str(b.alias, 80), fatherName: str(b.fatherName, 60), motherName: str(b.motherName, 80),
+      gender: oneOf(b.gender, GENDERS, ''), birthDate: bd.value, birthPlace: str(b.birthPlace, 80),
+      nationality: str(b.nationality, 40) || 'تونسية', cin: str(b.cin, 30), passportNo: str(b.passportNo, 30),
+      phones, address: str(b.address, 200), profession: str(b.profession, 80),
+      role: b.role, roleDetail: long(b.roleDetail, 300), networkName: str(b.networkName, 100),
+      region: str(b.region, 80), zone: str(b.zone, 80), departurePoint: str(b.departurePoint, 120),
+      status, danger: oneOf(b.danger, DANGERS, 'متوسط'),
+      wanted: b.wanted === true || b.wanted === 'true' || status === 'مبحوث عنه',
+      caseNumber: str(b.caseNumber, 60), court: str(b.court, 100), arrestDate: ad.value,
+      vehiclesUsed: long(b.vehiclesUsed, 300), accounts: long(b.accounts, 300),
+      sourceInfo: long(b.sourceInfo, 300), reliability: oneOf(b.reliability, RELIABILITY, ''),
+      links, notes: long(b.notes, 3000)
     }
+  };
+}
+
+function parseOperation(b) {
+  const d = date(b.date, { min: '2000-01-01' });
+  if (d.err || !d.value) return { err: 'تاريخ العملية مطلوب وغير صالح' };
+  const participants = (Array.isArray(b.participants) ? b.participants : []).slice(0, 60)
+    .map(p => ({ personId: str(p && p.personId, 40), role: str(p && p.role, 40) })).filter(p => p.personId);
+  const migrantsTotal = num(b.migrantsTotal, 1e5);
+  return {
+    data: {
+      date: d.value, region: str(b.region, 80), zone: str(b.zone, 80), departurePoint: str(b.departurePoint, 120),
+      destination: str(b.destination, 80), craftType: str(b.craftType, 80), enginesCount: num(b.enginesCount, 20),
+      migrantsTotal, intercepted: num(b.intercepted, 1e5), rescued: num(b.rescued, 1e5),
+      deceased: num(b.deceased, 1e5), missing: num(b.missing, 1e5),
+      nationalities: str(b.nationalities, 200), outcome: oneOf(b.outcome, OUTCOMES, 'اعتراض في البحر'),
+      unit: str(b.unit, 120), participants, notes: long(b.notes, 3000)
+    }
+  };
+}
+
+const personSnap = p => ({ firstName: p.firstName, lastName: p.lastName, role: p.role, status: p.status, danger: p.danger, region: p.region, zone: p.zone, cin: p.cin, networkName: p.networkName });
+const log = (req, action, resource, doc, name, details) => addLog({
+  userId: req.user.id, userName: req.user.name, action, resource, resourceId: String(doc._id),
+  resourceName: name, status: 'success', ip: req.ip, requestId: req.requestId, details
 });
 
-// ==========================================================
-// 2. جلب القائمة
-// ==========================================================
-router.get('/api/migrants', async (req, res) => {
-    try {
-        let filter = {};
-        if (req.query.region)   filter.region = req.query.region;
-        if (req.query.district) filter.district = req.query.district;
-        if (req.query.status)   filter.securityStatus = req.query.status;
-        if (req.query.role)     filter.role = req.query.role;
-        if (req.query.risk)     filter.riskLevel = req.query.risk;
-        if (req.query.search) {
-            filter.$or = [
-                { firstName:    { $regex: req.query.search, $options: 'i' } },
-                { lastName:     { $regex: req.query.search, $options: 'i' } },
-                { idCardNumber: { $regex: req.query.search, $options: 'i' } },
-                { phone:        { $regex: req.query.search, $options: 'i' } }
-            ];
-        }
-        const migrants = await Migrant.find(filter).sort({ createdAt: -1 });
-        res.json(migrants);
-    } catch (error) {
-        res.status(500).json({ message: 'حدث خطأ', error: error.message });
-    }
+async function nextNo(Model, field, prefix) {
+  const y = new Date().getFullYear();
+  const n0 = await Model.countDocuments({ createdAt: { $gte: new Date(y + '-01-01') } });
+  return { y, n0, make: n => prefix + y + '-' + String(n).padStart(4, '0') };
+}
+async function createWithNo(Model, field, prefix, data) {
+  const { n0, make } = await nextNo(Model, field, prefix);
+  for (let i = 1; i <= 8; i++) {
+    try { return await Model.create(Object.assign({}, data, { [field]: make(n0 + i) })); }
+    catch (e) { if (!(e && e.code === 11000)) throw e; }
+  }
+  throw new Error('تعذّر توليد رقم الملف');
+}
+
+/* ───────────── المسارات ───────────── */
+router.get('/meta', (req, res) => res.json({ version: SERVER_VERSION, roles: ROLES, statuses: STATUSES, dangers: DANGERS, reliability: RELIABILITY, outcomes: OUTCOMES, canWrite: canWrite(req), canDelete: canDelete(req), privileged: isPrivileged(req), region: (req.user && req.user.region) || '' }));
+
+router.get('/persons', async (req, res) => {
+  try {
+    const q = Object.assign({}, scope(req));
+    ['role', 'status', 'danger', 'region'].forEach(k => { if (typeof req.query[k] === 'string' && req.query[k]) q[k] = req.query[k]; });
+    if (!isPrivileged(req) && req.user && req.user.region) q.region = req.user.region;
+    res.json(await Person.find(q).select('-history').sort({ createdAt: -1 }).limit(5000).lean());
+  } catch (e) { fail(res, e, 'persons list'); }
 });
 
-// ==========================================================
-// 3. جلب سجل واحد
-// ==========================================================
-router.get('/api/migrants/:id', async (req, res) => {
-    try {
-        const migrant = await Migrant.findById(req.params.id);
-        if (!migrant) return res.status(404).json({ message: 'غير موجود' });
-        res.json(migrant);
-    } catch (error) {
-        res.status(500).json({ message: 'خطأ', error: error.message });
+router.post('/persons', csrf, async (req, res) => {
+  try {
+    if (!canWrite(req)) return res.status(403).json({ error: 'ليس لديك صلاحية التسجيل' });
+    const p = parsePerson(req.body || {}); if (p.err) return res.status(400).json({ error: p.err });
+    if (!isPrivileged(req) && req.user.region) p.data.region = req.user.region;
+    if (p.data.cin) {
+      const dup = await Person.findOne({ cin: p.data.cin }).select('firstName lastName fileNo').lean();
+      if (dup) return res.status(409).json({ error: 'رقم البطاقة مسجَّل مسبقاً: ' + dup.firstName + ' ' + dup.lastName + ' (' + dup.fileNo + ')', existingId: String(dup._id) });
     }
+    const doc = await createWithNo(Person, 'fileNo', 'IB-', Object.assign(p.data, { createdBy: req.user.id, createdByName: req.user.name || req.user.username || '' }));
+    await log(req, 'create', 'guidance-person', doc, p.data.firstName + ' ' + p.data.lastName, { after: personSnap(p.data) });
+    res.status(201).json({ ok: true, id: doc._id, fileNo: doc.fileNo });
+  } catch (e) { fail(res, e, 'person create'); }
 });
 
-// ==========================================================
-// 4. إضافة سجل
-// ==========================================================
-router.post('/api/migrants', async (req, res) => {
-    try {
-        const newMigrant = new Migrant(req.body);
-        await newMigrant.save();
-        res.status(201).json({ message: '✅ تم الحفظ', data: newMigrant });
-    } catch (error) {
-        if (error.code === 11000) {
-            return res.status(400).json({ message: 'رقم البطاقة مسجل مسبقاً', error: 'Duplicate' });
-        }
-        res.status(400).json({ message: 'خطأ في البيانات', error: error.message });
+async function getPerson(req, res) {
+  if (!isOid(req.params.id)) { res.status(400).json({ error: 'معرّف غير صالح' }); return null; }
+  const doc = await Person.findOne({ _id: req.params.id }).lean();
+  if (!doc || !inScope(req, doc)) { res.status(404).json({ error: 'السجل غير موجود' }); return null; }
+  return doc;
+}
+
+router.put('/persons/:id', csrf, async (req, res) => {
+  try {
+    if (!canWrite(req)) return res.status(403).json({ error: 'ليس لديك صلاحية التعديل' });
+    const doc = await getPerson(req, res); if (!doc) return;
+    const p = parsePerson(req.body || {}); if (p.err) return res.status(400).json({ error: p.err });
+    if (!isPrivileged(req) && req.user.region) p.data.region = req.user.region;
+    p.data.links = p.data.links.filter(l => l.personId !== String(doc._id));
+    if (p.data.cin && p.data.cin !== doc.cin) {
+      const dup = await Person.findOne({ cin: p.data.cin, _id: { $ne: doc._id } }).select('firstName lastName fileNo').lean();
+      if (dup) return res.status(409).json({ error: 'رقم البطاقة مسجَّل مسبقاً: ' + dup.firstName + ' ' + dup.lastName + ' (' + dup.fileNo + ')', existingId: String(dup._id) });
     }
+    const before = personSnap(doc);
+    await Person.updateOne({ _id: doc._id }, {
+      $set: Object.assign(p.data, { editedAt: new Date(), editedBy: req.user.id, editedByName: req.user.name || req.user.username || '' }),
+      $inc: { editCount: 1 },
+      $push: { history: { $each: [{ at: new Date(), by: req.user.id, byName: req.user.name || req.user.username || '', before }], $slice: -20 } }
+    });
+    await log(req, 'update', 'guidance-person', doc, doc.firstName + ' ' + doc.lastName, { before, after: personSnap(p.data) });
+    res.json({ ok: true });
+  } catch (e) { fail(res, e, 'person update'); }
 });
 
-// ==========================================================
-// 5. تحديث سجل
-// ==========================================================
-router.put('/api/migrants/:id', async (req, res) => {
-    try {
-        const updated = await Migrant.findByIdAndUpdate(
-            req.params.id,
-            { ...req.body, lastUpdated: Date.now() },
-            { new: true, runValidators: true }
-        );
-        if (!updated) return res.status(404).json({ message: 'غير موجود' });
-        res.json({ message: '✅ تم التحديث', data: updated });
-    } catch (error) {
-        res.status(400).json({ message: 'خطأ', error: error.message });
-    }
+router.delete('/persons/:id', csrf, async (req, res) => {
+  try {
+    if (!canDelete(req)) return res.status(403).json({ error: 'الحذف للمسؤول والمدير فقط' });
+    const doc = await getPerson(req, res); if (!doc) return;
+    const id = String(doc._id);
+    await Person.deleteOne({ _id: doc._id });
+    await Operation.updateMany({ 'participants.personId': id }, { $pull: { participants: { personId: id } } });
+    await Person.updateMany({ 'links.personId': id }, { $pull: { links: { personId: id } } });
+    await log(req, 'delete', 'guidance-person', doc, doc.firstName + ' ' + doc.lastName, { deleted: personSnap(doc) });
+    res.json({ ok: true });
+  } catch (e) { fail(res, e, 'person delete'); }
 });
 
-// ==========================================================
-// 6. حذف سجل (مع حذف صوره من Cloudinary)
-// ==========================================================
-router.delete('/api/migrants/:id', async (req, res) => {
-    try {
-        const migrant = await Migrant.findById(req.params.id);
-        if (!migrant) return res.status(404).json({ message: 'غير موجود' });
-
-        // حذف الصور من Cloudinary
-        const deleteImage = async (url) => {
-            if (!url) return;
-            try {
-                const parts = url.split('/');
-                const fileWithExt = parts[parts.length - 1];
-                const folder = parts[parts.length - 2];
-                const publicId = `${folder}/${fileWithExt.split('.')[0]}`;
-                await cloudinary.uploader.destroy(publicId);
-            } catch (e) { console.warn('Cloudinary delete failed:', e.message); }
-        };
-
-        await deleteImage(migrant.photoUrl);
-        await deleteImage(migrant.idCardFrontUrl);
-        await deleteImage(migrant.idCardBackUrl);
-
-        await Migrant.findByIdAndDelete(req.params.id);
-        res.json({ message: '🗑️ تم الحذف' });
-    } catch (error) {
-        res.status(500).json({ message: 'خطأ', error: error.message });
-    }
+router.get('/operations', async (req, res) => {
+  try {
+    res.json(await Operation.find(Object.assign({}, scope(req))).sort({ date: -1 }).limit(5000).lean());
+  } catch (e) { fail(res, e, 'operations list'); }
 });
 
-// ==========================================================
-// 7. رفع الصور (شخصية + بطاقة أمامي/خلفي)
-// ==========================================================
-router.post(
-    '/api/migrants/:id/upload',
-    uploadImage.fields([
-        { name: 'photo',       maxCount: 1 },
-        { name: 'idCardFront', maxCount: 1 },
-        { name: 'idCardBack',  maxCount: 1 }
-    ]),
-    async (req, res) => {
-        try {
-            const migrant = await Migrant.findById(req.params.id);
-            if (!migrant) return res.status(404).json({ message: 'السجل غير موجود' });
-
-            if (req.files.photo)       migrant.photoUrl       = req.files.photo[0].path;
-            if (req.files.idCardFront) migrant.idCardFrontUrl = req.files.idCardFront[0].path;
-            if (req.files.idCardBack)  migrant.idCardBackUrl  = req.files.idCardBack[0].path;
-
-            await migrant.save();
-            res.json({ message: '✅ تم رفع الصور', data: migrant });
-        } catch (error) {
-            res.status(500).json({ message: 'فشل رفع الصور', error: error.message });
-        }
-    }
-);
-
-// ==========================================================
-// 8. حذف صورة محددة
-// ==========================================================
-router.delete('/api/migrants/:id/image/:type', async (req, res) => {
-    try {
-        const { id, type } = req.params;
-        const migrant = await Migrant.findById(id);
-        if (!migrant) return res.status(404).json({ message: 'السجل غير موجود' });
-
-        const map = {
-            photo:       { url: migrant.photoUrl,       field: 'photoUrl' },
-            front:       { url: migrant.idCardFrontUrl, field: 'idCardFrontUrl' },
-            back:        { url: migrant.idCardBackUrl,  field: 'idCardBackUrl' }
-        };
-        if (!map[type]) return res.status(400).json({ message: 'نوع الصورة غير صحيح' });
-
-        // حذف من Cloudinary
-        if (map[type].url) {
-            const parts = map[type].url.split('/');
-            const fileWithExt = parts[parts.length - 1];
-            const folder = parts[parts.length - 2];
-            const publicId = `${folder}/${fileWithExt.split('.')[0]}`;
-            try { await cloudinary.uploader.destroy(publicId); } catch (e) {}
-        }
-
-        migrant[map[type].field] = '';
-        await migrant.save();
-        res.json({ message: '🗑️ تم حذف الصورة', data: migrant });
-    } catch (error) {
-        res.status(500).json({ message: 'خطأ', error: error.message });
-    }
+router.post('/operations', csrf, async (req, res) => {
+  try {
+    if (!canWrite(req)) return res.status(403).json({ error: 'ليس لديك صلاحية التسجيل' });
+    const p = parseOperation(req.body || {}); if (p.err) return res.status(400).json({ error: p.err });
+    if (!isPrivileged(req) && req.user.region) p.data.region = req.user.region;
+    const doc = await createWithNo(Operation, 'opNo', 'OP-', Object.assign(p.data, { createdBy: req.user.id, createdByName: req.user.name || req.user.username || '' }));
+    await log(req, 'create', 'guidance-operation', doc, doc.opNo, { after: { date: p.data.date, region: p.data.region, outcome: p.data.outcome } });
+    res.status(201).json({ ok: true, id: doc._id, opNo: doc.opNo });
+  } catch (e) { fail(res, e, 'operation create'); }
 });
 
-// ==========================================================
-// 9. تصدير Excel
-// ==========================================================
-router.get('/api/migrants/export/excel', async (req, res) => {
-    try {
-        const migrants = await Migrant.find().lean();
-        const rows = migrants.map(m => ({
-            'الاسم':            m.firstName,
-            'اللقب':            m.lastName,
-            'رقم البطاقة':      m.idCardNumber,
-            'الجنس':            m.gender || '',
-            'تاريخ الميلاد':    m.birthDate ? new Date(m.birthDate).toLocaleDateString('ar-EG') : '',
-            'الهاتف':           m.phone,
-            'هاتف بديل':        m.altPhone || '',
-            'العنوان':          m.address,
-            'الإقليم':          m.region,
-            'المنطقة':          m.district,
-            'الدور':            m.role,
-            'الوضع الأمني':     m.securityStatus,
-            'مستوى الخطورة':    m.riskLevel,
-            'الشبكات المرتبطة': m.linkedNetworks || '',
-            'المركبة':          m.vehicleInfo || '',
-            'ملاحظات':          m.notes || '',
-            'تاريخ التسجيل':    new Date(m.createdAt).toLocaleDateString('ar-EG')
-        }));
+async function getOp(req, res) {
+  if (!isOid(req.params.id)) { res.status(400).json({ error: 'معرّف غير صالح' }); return null; }
+  const doc = await Operation.findOne({ _id: req.params.id }).lean();
+  if (!doc || !inScope(req, doc)) { res.status(404).json({ error: 'العملية غير موجودة' }); return null; }
+  return doc;
+}
 
-        const wb = XLSX.utils.book_new();
-        const ws = XLSX.utils.json_to_sheet(rows);
-        XLSX.utils.book_append_sheet(wb, ws, 'السجلات');
-
-        ws['!cols'] = [
-            {wch: 15}, {wch: 15}, {wch: 15}, {wch: 8}, {wch: 12},
-            {wch: 15}, {wch: 15}, {wch: 25}, {wch: 15}, {wch: 15},
-            {wch: 15}, {wch: 15}, {wch: 12}, {wch: 20}, {wch: 15},
-            {wch: 30}, {wch: 12}
-        ];
-
-        const buffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
-        res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-        res.setHeader('Content-Disposition', `attachment; filename="migrants-${Date.now()}.xlsx"`);
-        res.send(buffer);
-    } catch (error) {
-        res.status(500).json({ message: 'فشل التصدير', error: error.message });
-    }
+router.put('/operations/:id', csrf, async (req, res) => {
+  try {
+    if (!canWrite(req)) return res.status(403).json({ error: 'ليس لديك صلاحية التعديل' });
+    const doc = await getOp(req, res); if (!doc) return;
+    const p = parseOperation(req.body || {}); if (p.err) return res.status(400).json({ error: p.err });
+    if (!isPrivileged(req) && req.user.region) p.data.region = req.user.region;
+    await Operation.updateOne({ _id: doc._id }, { $set: Object.assign(p.data, { editedAt: new Date(), editedBy: req.user.id }), $inc: { editCount: 1 } });
+    await log(req, 'update', 'guidance-operation', doc, doc.opNo, { before: { date: doc.date, outcome: doc.outcome }, after: { date: p.data.date, outcome: p.data.outcome } });
+    res.json({ ok: true });
+  } catch (e) { fail(res, e, 'operation update'); }
 });
 
-// ==========================================================
-// 10. تصدير CSV
-// ==========================================================
-router.get('/api/migrants/export/csv', async (req, res) => {
-    try {
-        const migrants = await Migrant.find().lean();
-        const headers = ['الاسم','اللقب','رقم البطاقة','الجنس','تاريخ الميلاد','الهاتف','هاتف بديل','العنوان','الإقليم','المنطقة','الدور','الوضع الأمني','مستوى الخطورة','الشبكات المرتبطة','المركبة','ملاحظات'];
-        
-        const csvRows = [headers.join(',')];
-        for (const m of migrants) {
-            const row = [
-                m.firstName, m.lastName, m.idCardNumber, m.gender || '',
-                m.birthDate ? new Date(m.birthDate).toLocaleDateString('ar-EG') : '',
-                m.phone, m.altPhone || '', m.address, m.region, m.district,
-                m.role, m.securityStatus, m.riskLevel,
-                m.linkedNetworks || '', m.vehicleInfo || '', m.notes || ''
-            ].map(v => `"${String(v).replace(/"/g, '""')}"`);
-            csvRows.push(row.join(','));
-        }
-
-        res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-        res.setHeader('Content-Disposition', `attachment; filename="migrants-${Date.now()}.csv"`);
-        res.send('\uFEFF' + csvRows.join('\n')); // BOM لدعم العربية في Excel
-    } catch (error) {
-        res.status(500).json({ message: 'فشل التصدير', error: error.message });
-    }
+router.delete('/operations/:id', csrf, async (req, res) => {
+  try {
+    if (!canDelete(req)) return res.status(403).json({ error: 'الحذف للمسؤول والمدير فقط' });
+    const doc = await getOp(req, res); if (!doc) return;
+    await Operation.deleteOne({ _id: doc._id });
+    await log(req, 'delete', 'guidance-operation', doc, doc.opNo, { deleted: { date: doc.date, region: doc.region } });
+    res.json({ ok: true });
+  } catch (e) { fail(res, e, 'operation delete'); }
 });
 
-// ==========================================================
-// 11. استيراد Excel
-// ==========================================================
-router.post('/api/migrants/import/excel', uploadFile.single('file'), async (req, res) => {
-    try {
-        if (!req.file) return res.status(400).json({ message: 'لم يتم رفع ملف' });
-
-        const wb = XLSX.read(req.file.buffer, { type: 'buffer' });
-        const ws = wb.Sheets[wb.SheetNames[0]];
-        const rows = XLSX.utils.sheet_to_json(ws);
-
-        let added = 0, skipped = 0, errors = [];
-
-        for (const row of rows) {
-            try {
-                const idCard = String(row['رقم البطاقة'] || '').trim();
-                if (!idCard) { skipped++; continue; }
-
-                const exists = await Migrant.findOne({ idCardNumber: idCard });
-                if (exists) { skipped++; continue; }
-
-                await Migrant.create({
-                    firstName:      row['الاسم'],
-                    lastName:       row['اللقب'],
-                    idCardNumber:   idCard,
-                    gender:         row['الجنس'] || '',
-                    birthDate:      row['تاريخ الميلاد'] ? new Date(row['تاريخ الميلاد']) : null,
-                    phone:          String(row['الهاتف'] || ''),
-                    altPhone:       row['هاتف بديل'] || '',
-                    address:        row['العنوان'] || '',
-                    region:         row['الإقليم'] || '',
-                    district:       row['المنطقة'] || '',
-                    role:           row['الدور'] || 'أخرى',
-                    securityStatus: row['الوضع الأمني'] || 'تحت المراقبة',
-                    riskLevel:      row['مستوى الخطورة'] || 'متوسط',
-                    linkedNetworks: row['الشبكات المرتبطة'] || '',
-                    vehicleInfo:    row['المركبة'] || '',
-                    notes:          row['ملاحظات'] || ''
-                });
-                added++;
-            } catch (err) {
-                errors.push({ row: row['رقم البطاقة'], error: err.message });
-            }
-        }
-
-        res.json({ message: '✅ تم الاستيراد', added, skipped, errors, total: rows.length });
-    } catch (error) {
-        res.status(500).json({ message: 'فشل الاستيراد', error: error.message });
-    }
-});
-
-// ==========================================================
-// 12. الأقاليم
-// ==========================================================
-router.get('/api/regions', (req, res) => {
-    res.json([
-        { name: "نواكشوط الغربية",  districts: ["تفرغ زينة", "لكصر", "السبخة", "دار النعيم"] },
-        { name: "نواكشوط الشمالية", districts: ["تيارت", "توجنين", "دار النعيم"] },
-        { name: "نواكشوط الجنوبية", districts: ["عرفات", "الرياض", "الميناء"] },
-        { name: "داخلت نواذيبو",    districts: ["نواذيبو", "بولنوار"] },
-        { name: "ترارزة",           districts: ["روصو", "بوتلميت", "كرمسين", "المذرذرة"] },
-        { name: "آدرار",            districts: ["أطار", "شنقيط", "أوجفت"] },
-        { name: "الحوض الشرقي",     districts: ["النعمة", "تمبدغة", "جيكني"] },
-        { name: "الحوض الغربي",     districts: ["لعيون", "كوبني", "تامشكط"] },
-        { name: "العصابة",          districts: ["كيفه", "كنكوصة"] },
-        { name: "البراكنة",         districts: ["ألاك", "بوكي", "مقطع لحجار"] }
-    ]);
-});
-
-module.exports = router;
+module.exports = function (app, middlewares) {
+  authenticateAccessToken = middlewares.authenticateAccessToken;
+  csrfProtection = middlewares.csrfProtection;
+  if (typeof middlewares.normalizeRole === 'function') normalizeRole = middlewares.normalizeRole;
+  if (typeof middlewares.addSystemLog === 'function') addLog = middlewares.addSystemLog;
+  app.use('/api/guidance', authenticateAccessToken, router);
+  console.log('✅ [GUIDANCE] ' + SERVER_VERSION + ' loaded');
+};
+module.exports._test = { parsePerson, parseOperation, ROLES, STATUSES, DANGERS, OUTCOMES };
