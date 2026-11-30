@@ -1,576 +1,905 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>الإرشاد البحري - السجل الأمني</title>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <style>
-        :root { --primary-dark: #0f172a; --accent-red: #dc2626; --accent-blue: #2563eb; --bg-light: #f1f5f9; --card-bg: #ffffff; --text-main: #1e293b; --text-muted: #64748b; --border-color: #e2e8f0; }
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-        body { font-family: 'Segoe UI', Tahoma, sans-serif; background: var(--bg-light); color: var(--text-main); }
-        .security-header { background: var(--primary-dark); color: white; padding: 15px 30px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 4px 12px rgba(0,0,0,0.2); border-bottom: 4px solid var(--accent-red); }
-        .security-header h1 { font-size: 20px; letter-spacing: 1px; }
-        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 15px; padding: 20px 30px; max-width: 1600px; margin: 0 auto; }
-        .kpi-card { background: var(--card-bg); padding: 20px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); border-right: 5px solid var(--accent-blue); position: relative; overflow: hidden; }
-        .kpi-card.danger { border-right-color: var(--accent-red); }
-        .kpi-card.warning { border-right-color: #f59e0b; }
-        .kpi-card.dark { border-right-color: var(--primary-dark); }
-        .kpi-card .kpi-label { font-size: 13px; color: var(--text-muted); font-weight: 600; }
-        .kpi-card .kpi-value { font-size: 32px; font-weight: 800; margin-top: 5px; color: var(--primary-dark); }
-        .kpi-card.danger .kpi-value { color: var(--accent-red); }
-        .kpi-card .kpi-icon { position: absolute; top: 15px; left: 15px; font-size: 28px; opacity: 0.2; }
-        .main-container { max-width: 1600px; margin: 0 auto; padding: 0 30px 30px 30px; }
-        .toolbar { background: var(--card-bg); padding: 15px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; gap: 15px; flex-wrap: wrap; }
-        .toolbar .filters { display: flex; gap: 10px; flex-wrap: wrap; flex: 1; }
-        .toolbar select, .toolbar input { padding: 8px 12px; border: 1px solid var(--border-color); border-radius: 6px; font-size: 13px; outline: none; background: #fff; }
-        .toolbar select:focus, .toolbar input:focus { border-color: var(--accent-blue); box-shadow: 0 0 0 3px rgba(37,99,235,0.15); }
-        .btn { padding: 9px 16px; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 13px; transition: all 0.2s; display: inline-flex; align-items: center; gap: 6px; }
-        .btn-primary { background: var(--accent-blue); color: white; }
-        .btn-primary:hover { background: #1d4ed8; }
-        .btn-danger { background: var(--accent-red); color: white; }
-        .btn-danger:hover { background: #b91c1c; }
-        .btn-success { background: #16a34a; color: white; }
-        .btn-success:hover { background: #15803d; }
-        .btn-warning { background: #f59e0b; color: white; }
-        .btn-warning:hover { background: #d97706; }
-        .btn-outline { background: white; color: var(--primary-dark); border: 1px solid var(--border-color); }
-        .btn-outline:hover { background: #f8fafc; }
-        .table-wrapper { background: var(--card-bg); border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); overflow: hidden; }
-        .table-responsive { overflow-x: auto; }
-        table { width: 100%; border-collapse: collapse; min-width: 1200px; }
-        th, td { padding: 14px 12px; text-align: center; font-size: 13px; border-bottom: 1px solid var(--border-color); }
-        th { background: #f8fafc; color: var(--text-muted); font-size: 12px; font-weight: 700; text-transform: uppercase; }
-        tbody tr { transition: background 0.15s; cursor: pointer; }
-        tbody tr:hover { background: #f1f5f9; }
-        .avatar { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; border: 2px solid var(--border-color); }
-        .badge { padding: 5px 10px; border-radius: 6px; font-size: 11px; font-weight: 700; display: inline-block; }
-        .badge-موثوق { background: #dcfce7; color: #166534; }
-        .badge-تحت-المراقبة { background: #fef3c7; color: #92400e; }
-        .badge-حالة-سراح { background: #dbeafe; color: #1e40af; }
-        .badge-مفتش-عنده { background: #e5e7eb; color: #374151; }
-        .badge-مطلوب-أمنياً { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
-        .badge-محبوس { background: #111827; color: white; }
-        .risk-badge { padding: 4px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; }
-        .risk-منخفض { background: #dcfce7; color: #166534; }
-        .risk-متوسط { background: #fef3c7; color: #92400e; }
-        .risk-عالي { background: #fed7aa; color: #9a3412; }
-        .risk-حرج { background: #fee2e2; color: #991b1b; animation: pulse 2s infinite; }
-        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
-        .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.85); z-index: 1000; justify-content: center; align-items: center; padding: 20px; overflow-y: auto; backdrop-filter: blur(4px); }
-        .modal-overlay.active { display: flex; }
-        .modal-content { background: white; border-radius: 12px; width: 100%; max-width: 950px; max-height: 92vh; overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,0.5); animation: slideUp 0.3s ease; }
-        @keyframes slideUp { from { transform: translateY(30px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
-        .modal-header { background: var(--primary-dark); color: white; padding: 18px 25px; display: flex; justify-content: space-between; align-items: center; border-bottom: 4px solid var(--accent-red); position: sticky; top: 0; z-index: 10; }
-        .modal-header h2 { font-size: 17px; }
-        .modal-close { background: none; border: none; color: white; font-size: 26px; cursor: pointer; }
-        .details-grid { display: grid; grid-template-columns: 1fr 2fr; gap: 25px; padding: 25px; }
-        .profile-section { text-align: center; }
-        .profile-section img { width: 150px; height: 150px; border-radius: 50%; object-fit: cover; border: 4px solid var(--primary-dark); }
-        .profile-section h3 { color: var(--primary-dark); margin: 10px 0 5px; }
-        .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-        .info-item { padding: 10px; background: #f8fafc; border-radius: 6px; border-right: 3px solid var(--accent-blue); }
-        .info-item .label { font-size: 11px; color: var(--text-muted); display: block; margin-bottom: 3px; }
-        .info-item .value { font-size: 14px; font-weight: 700; color: var(--text-main); word-break: break-word; }
-        .section-title { grid-column: 1 / -1; font-size: 15px; color: var(--primary-dark); border-bottom: 2px solid var(--accent-red); padding-bottom: 8px; margin-top: 15px; margin-bottom: 5px; display: flex; align-items: center; gap: 8px; }
-        .security-notes { grid-column: 1 / -1; background: #fffbeb; border-right: 4px solid #f59e0b; padding: 15px; border-radius: 6px; }
-        .id-cards { grid-column: 1 / -1; margin-top: 15px; }
-        .id-cards-images { display: flex; gap: 15px; flex-wrap: wrap; margin-top: 10px; }
-        .id-cards-images .card-img { position: relative; width: calc(50% - 8px); }
-        .id-cards-images img { width: 100%; border-radius: 8px; border: 2px solid var(--border-color); }
-        .delete-img-btn { position: absolute; top: 5px; left: 5px; background: var(--accent-red); color: white; border: none; border-radius: 50%; width: 30px; height: 30px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
-        .delete-img-btn:hover { background: #b91c1c; }
-        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; padding: 25px; }
-        .form-group { display: flex; flex-direction: column; }
-        .form-group.full { grid-column: 1 / -1; }
-        .form-group label { font-size: 12px; font-weight: 700; color: var(--text-muted); margin-bottom: 5px; }
-        .form-group input, .form-group select, .form-group textarea { padding: 10px; border: 1px solid var(--border-color); border-radius: 6px; font-size: 13px; outline: none; font-family: inherit; }
-        .form-group input:focus, .form-group select:focus, .form-group textarea:focus { border-color: var(--accent-blue); box-shadow: 0 0 0 3px rgba(37,99,235,0.15); }
-        .form-actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 10px; padding-top: 10px; border-top: 1px solid var(--border-color); }
-        @media (max-width: 768px) { .details-grid, .form-grid { grid-template-columns: 1fr; } .info-grid { grid-template-columns: 1fr; } .id-cards-images .card-img { width: 100%; } }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>الإرشاد البحري — سجل المنظِّمين والوسطاء</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --gold:#d4a017;--gold-l:#f3d77a;--gold-d:#9a7209;--gold-bg:#fbf3da;
+  --navy:#0b2239;--navy-2:#123556;--navy-3:#1d4b78;
+  --ok:#0f9d6b;--ok-bg:#e3f6ee;--bad:#d93f3f;--bad-bg:#fdeaea;--warn:#d97706;--warn-bg:#fef3e2;--info:#2f6fd0;--info-bg:#e7effb;--pur:#7048c9;--pur-bg:#efe9fb;
+  --bg:#f3f5f8;--card:#fff;--line:#e3e8ef;--line-2:#eef1f6;
+  --t1:#0f1b2d;--t2:#475569;--t3:#8593a6;
+  --r:14px;--r-s:10px;
+  --sh:0 1px 2px rgba(11,34,57,.05),0 6px 20px rgba(11,34,57,.06);--sh-l:0 24px 60px rgba(11,34,57,.28);
+  --font:'Cairo','Segoe UI',Tahoma,sans-serif;--ease:.25s cubic-bezier(.4,0,.2,1);
+}
+body.dark{--bg:#0f172a;--card:#1e293b;--line:#334155;--line-2:#27354c;--t1:#f1f5f9;--t2:#cbd5e1;--t3:#94a3b8;--gold-bg:#3f2e00;--gold-d:#f3d77a;--ok-bg:#064e3b;--bad-bg:#7f1d1d;--warn-bg:#5a3a07;--info-bg:#1e3a8a;--pur-bg:#3b2a73}
+body{font-family:var(--font);background:var(--bg);color:var(--t1);min-height:100vh;padding:20px;line-height:1.6;-webkit-font-smoothing:antialiased;transition:background .3s,color .3s}
+.container{max-width:1500px;margin:0 auto}
+button,input,select,textarea{font-family:inherit}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* header */
+.header{position:relative;overflow:hidden;background:var(--navy);border-radius:20px;padding:26px 32px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;box-shadow:0 18px 50px rgba(11,34,57,.28)}
+.header::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(135deg,transparent 0 22px,rgba(255,255,255,.025) 22px 23px),radial-gradient(600px 300px at 0% 0%,rgba(212,160,23,.22),transparent 60%);pointer-events:none}
+.header::after{content:'';position:absolute;inset-inline:0;top:0;height:4px;background:linear-gradient(90deg,var(--gold-d),var(--gold-l),var(--gold-d))}
+.h-main{display:flex;align-items:center;gap:18px;position:relative;z-index:1}
+.h-icon{width:64px;height:64px;border-radius:18px;background:linear-gradient(145deg,var(--gold-l),var(--gold));color:var(--navy);display:grid;place-items:center;font-size:28px;box-shadow:0 8px 24px rgba(212,160,23,.4);flex-shrink:0}
+.h-text h1{font-size:26px;font-weight:900;color:#fff;line-height:1.3}
+.h-text p{font-size:13px;color:#9fb3c8;font-weight:600}
+.h-actions{display:flex;gap:10px;flex-wrap:wrap;position:relative;z-index:1}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 20px;border:0;border-radius:var(--r-s);font:800 13.5px var(--font);cursor:pointer;transition:var(--ease);white-space:nowrap}
+.btn:disabled{opacity:.6;cursor:not-allowed}
+.btn-gold{background:linear-gradient(145deg,var(--gold-l),var(--gold));color:var(--navy);box-shadow:0 6px 18px rgba(212,160,23,.35)}
+.btn-gold:hover:not(:disabled){transform:translateY(-2px)}
+.btn-ghost{background:rgba(255,255,255,.09);color:#e6edf5;border:1px solid rgba(255,255,255,.2)}
+.btn-ghost:hover{background:rgba(255,255,255,.18)}
+.btn-ok{background:var(--ok);color:#fff}.btn-ok:hover:not(:disabled){background:#0b8a5d}
+.btn-line{background:var(--card);color:var(--t2);border:1.5px solid var(--line)}.btn-line:hover{background:var(--bg)}
+.btn-danger{background:var(--bad);color:#fff}.btn-danger:hover{background:#bf2f2f}
+.btn-sm{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:8px;font-size:12.5px;font-weight:800;border:1.5px solid var(--line);background:var(--card);color:var(--t2);cursor:pointer;transition:var(--ease)}
+.btn-sm:hover{background:var(--bg)}
+
+.secret{display:flex;align-items:center;justify-content:center;gap:10px;background:linear-gradient(90deg,#7f1d1d,#b91c1c,#7f1d1d);color:#fff;font-weight:800;font-size:12.5px;letter-spacing:.4px;padding:7px 14px;border-radius:10px;margin-bottom:14px}
+
+/* kpis */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;display:flex;align-items:center;gap:12px;box-shadow:var(--sh);position:relative;overflow:hidden}
+.kpi::before{content:'';position:absolute;top:0;right:0;width:4px;height:100%;background:var(--c,var(--gold))}
+.kpi i{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-size:18px;background:var(--cb,var(--gold-bg));color:var(--c,var(--gold-d));flex-shrink:0}
+.kpi .v{font-size:22px;font-weight:900;line-height:1.2}
+.kpi .l{font-size:11.5px;font-weight:700;color:var(--t3)}
+
+/* tabs */
+.tabs{display:flex;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px;margin-bottom:16px;box-shadow:var(--sh);overflow-x:auto}
+.tab{flex:1;min-width:140px;padding:11px 16px;border:0;border-radius:10px;background:transparent;color:var(--t2);font:800 14px var(--font);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:9px;transition:var(--ease);white-space:nowrap}
+.tab:hover{background:var(--bg)}
+.tab.on{background:linear-gradient(145deg,var(--navy-2),var(--navy));color:var(--gold-l);box-shadow:0 6px 16px rgba(11,34,57,.3)}
+.tab .n{background:var(--gold);color:var(--navy);border-radius:99px;padding:0 9px;font-size:11.5px;font-weight:900}
+.panel{display:none}.panel.on{display:block;animation:fade .3s}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* cards / dashboard */
+.grid{display:grid;gap:16px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(420px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);overflow:hidden}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 20px;border-bottom:1px solid var(--line-2);background:linear-gradient(180deg,var(--card),var(--bg))}
+.card-head h3{font-size:15px;font-weight:900;display:flex;align-items:center;gap:10px}
+.card-head h3 i{width:32px;height:32px;border-radius:9px;background:var(--gold-bg);color:var(--gold-d);display:grid;place-items:center;font-size:13px}
+.card-body{padding:16px 20px}
+.empty{padding:34px 12px;text-align:center;color:var(--t3);font-weight:700}
+.empty i{display:block;font-size:34px;opacity:.35;margin-bottom:8px;color:var(--gold)}
+.bars .row{display:grid;grid-template-columns:150px 1fr 46px;gap:10px;align-items:center;margin-bottom:9px;font-size:13px}
+.bars .lb{font-weight:700;color:var(--t2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bars .tr{height:14px;background:var(--line-2);border-radius:99px;overflow:hidden}
+.bars .fl{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--gold-d),var(--gold-l));min-width:3px}
+.bars .vv{font-weight:900;text-align:left;direction:ltr}
+.donut-wrap{display:flex;align-items:center;gap:22px;flex-wrap:wrap;justify-content:center}
+.donut{width:150px;height:150px;border-radius:50%;position:relative;flex-shrink:0}
+.donut::after{content:attr(data-c);position:absolute;inset:26px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-weight:900;font-size:22px}
+.legend{display:grid;gap:7px;font-size:12.5px;font-weight:700;min-width:150px}
+.legend span{display:flex;align-items:center;gap:8px;color:var(--t2)}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+.legend b{margin-inline-start:auto;color:var(--t1)}
+.cols{display:flex;align-items:flex-end;gap:7px;height:190px;padding-top:10px}
+.cols .c{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px;min-width:0}
+.cols .b{width:100%;max-width:34px;border-radius:7px 7px 0 0;background:linear-gradient(180deg,var(--gold-l),var(--gold-d));min-height:2px;position:relative}
+.cols .n{font-size:11px;font-weight:900}
+.cols .m{font-size:10px;color:var(--t3);font-weight:700;direction:ltr;white-space:nowrap}
+.mini{width:100%;border-collapse:collapse;font-size:13px}
+.mini th{background:var(--bg);padding:8px 10px;text-align:right;font-size:11.5px;color:var(--t2);font-weight:800}
+.mini td{padding:9px 10px;border-bottom:1px solid var(--line-2);font-weight:600;color:var(--t2)}
+.mini td b{color:var(--t1)}
+.mini tr.click{cursor:pointer}.mini tr.click:hover td{background:var(--gold-bg)}
+
+/* filters */
+.filters{display:flex;flex-wrap:wrap;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;margin-bottom:14px;box-shadow:var(--sh);align-items:center}
+.search{flex:1;min-width:220px;position:relative}
+.search i{position:absolute;inset-inline-start:14px;top:50%;transform:translateY(-50%);color:var(--t3)}
+.search input{width:100%;padding:11px 40px;background:var(--bg);border:1.5px solid var(--line);border-radius:var(--r-s);font:600 14px var(--font);color:var(--t1)}
+.search input:focus,.fsel:focus{outline:none;border-color:var(--info);background:var(--card)}
+.fsel{padding:11px 12px;background:var(--bg);border:1.5px solid var(--line);border-radius:var(--r-s);font:700 13px var(--font);color:var(--t1);min-width:130px;max-width:210px}
+.chk{display:flex;align-items:center;gap:7px;font-weight:800;font-size:13px;color:var(--bad);cursor:pointer;padding:0 6px}
+.chk input{width:17px;height:17px;accent-color:var(--bad)}
+
+/* table */
+.t-card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);overflow:hidden}
+.t-head{background:var(--navy);padding:15px 22px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:3px solid var(--gold)}
+.t-head h2{font-size:15px;font-weight:800;color:#fff;display:flex;align-items:center;gap:10px}
+.t-head h2 i{color:var(--gold-l)}
+.count{background:var(--gold);color:var(--navy);font-weight:900;font-size:13px;padding:2px 13px;border-radius:99px}
+.t-tools{display:flex;gap:8px;flex-wrap:wrap}
+.t-tools .btn-sm{background:rgba(255,255,255,.1);color:#e6edf5;border-color:rgba(255,255,255,.2)}
+.t-tools .btn-sm:hover{background:rgba(255,255,255,.2)}
+.t-wrap{overflow-x:auto}
+table.dt{width:100%;border-collapse:collapse;min-width:1100px}
+.dt thead th{background:var(--bg);padding:12px 10px;font-size:12px;font-weight:800;color:var(--t2);text-align:center;border-bottom:1px solid var(--line);white-space:nowrap}
+.dt tbody tr{border-bottom:1px solid var(--line-2);transition:background var(--ease)}
+.dt tbody tr:hover{background:var(--gold-bg)}
+.dt tbody tr.wanted{box-shadow:inset -4px 0 0 var(--bad)}
+.dt td{padding:11px 10px;text-align:center;font-size:13px;font-weight:600;color:var(--t2);vertical-align:middle}
+.dt td.who{text-align:right}
+.person{display:flex;align-items:center;gap:11px}
+.avatar{width:40px;height:40px;border-radius:12px;background:linear-gradient(145deg,var(--navy-3),var(--navy));color:var(--gold-l);display:grid;place-items:center;font-weight:900;font-size:14px;flex-shrink:0}
+.person strong{color:var(--t1);font-weight:800;font-size:13.5px;display:block;cursor:pointer}
+.person strong:hover{color:var(--info)}
+.person small{color:var(--t3);font-size:11.5px;font-weight:700;display:block}
+.mono{direction:ltr;display:inline-block;font-variant-numeric:tabular-nums;letter-spacing:.3px}
+.badge{display:inline-flex;align-items:center;gap:5px;padding:3px 11px;border-radius:99px;font-size:12px;font-weight:800;white-space:nowrap}
+.b-gold{background:var(--gold-bg);color:var(--gold-d)}.b-ok{background:var(--ok-bg);color:var(--ok)}.b-bad{background:var(--bad-bg);color:var(--bad)}
+.b-warn{background:var(--warn-bg);color:var(--warn)}.b-info{background:var(--info-bg);color:var(--info)}.b-pur{background:var(--pur-bg);color:var(--pur)}
+.b-slate{background:var(--bg);color:var(--t3);border:1px solid var(--line)}
+.acts{display:flex;gap:6px;justify-content:center}
+.ib{width:34px;height:34px;border-radius:9px;border:0;display:grid;place-items:center;cursor:pointer;font-size:13px;transition:var(--ease)}
+.ib.v{background:var(--gold-bg);color:var(--gold-d)}.ib.e{background:var(--info-bg);color:var(--info)}.ib.p{background:var(--ok-bg);color:var(--ok)}.ib.d{background:var(--bad-bg);color:var(--bad)}
+.ib:hover{transform:translateY(-2px);filter:brightness(.95)}
+.pager{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 18px;border-top:1px solid var(--line-2);flex-wrap:wrap;font-size:13px;font-weight:700;color:var(--t2)}
+.pager .pg{display:flex;gap:6px}
+.pager button{min-width:34px;height:34px;border-radius:8px;border:1.5px solid var(--line);background:var(--card);color:var(--t2);font-weight:800;cursor:pointer}
+.pager button.on{background:var(--navy);color:var(--gold-l);border-color:var(--navy)}
+.pager button:disabled{opacity:.4;cursor:default}
+.chips{display:flex;gap:5px;flex-wrap:wrap;justify-content:center}
+.chip{background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:1px 9px;font-size:11.5px;font-weight:700;color:var(--t2)}
+
+/* modal */
+.overlay{position:fixed;inset:0;background:rgba(8,20,36,.64);backdrop-filter:blur(5px);display:none;align-items:flex-start;justify-content:center;z-index:9000;padding:24px 14px;overflow-y:auto}
+.overlay.on{display:flex}
+.modal{background:var(--card);border-radius:20px;width:100%;max-width:980px;box-shadow:var(--sh-l);animation:fade .3s;overflow:hidden;margin:auto}
+.modal.sm{max-width:420px;text-align:center;padding:30px 26px 24px}
+.m-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 24px;background:var(--navy);color:#fff;border-bottom:3px solid var(--gold)}
+.m-head h3{font-size:17px;font-weight:900;display:flex;align-items:center;gap:10px}
+.m-head h3 i{color:var(--gold-l)}
+.m-x{background:rgba(255,255,255,.12);border:0;color:#fff;width:36px;height:36px;border-radius:10px;cursor:pointer;font-size:15px}
+.m-x:hover{background:rgba(255,255,255,.25)}
+.m-body{padding:20px 24px;max-height:calc(100vh - 200px);overflow-y:auto}
+.m-foot{display:flex;gap:10px;flex-wrap:wrap;padding:14px 24px;border-top:1px solid var(--line-2);background:var(--bg)}
+.sec{margin-bottom:20px}
+.sec>h4{font-size:13.5px;font-weight:900;color:var(--gold-d);display:flex;align-items:center;gap:8px;margin-bottom:12px;padding-bottom:7px;border-bottom:1.5px dashed var(--line)}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:13px}
+.fg{display:flex;flex-direction:column;gap:5px;position:relative}
+.fg.full{grid-column:1/-1}
+.fg label{font-size:12px;font-weight:800;color:var(--t2)}
+.fg label .req{color:var(--bad)}
+.fc{width:100%;padding:10px 13px;background:var(--bg);border:1.5px solid var(--line);border-radius:var(--r-s);font:600 13.5px var(--font);color:var(--t1);transition:var(--ease)}
+.fc:focus{outline:none;border-color:var(--gold);background:var(--card);box-shadow:0 0 0 4px rgba(212,160,23,.18)}
+.fc.err{border-color:var(--bad);background:var(--bad-bg)}
+textarea.fc{resize:vertical;min-height:70px;line-height:1.6}
+.geo-search{margin-bottom:5px}
+.linkbox{display:flex;gap:8px;flex-wrap:wrap;align-items:stretch}
+.linkbox .fc{flex:1;min-width:150px}
+.sel-chips{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px}
+.sel-chip{display:inline-flex;align-items:center;gap:7px;background:var(--gold-bg);color:var(--gold-d);border-radius:99px;padding:4px 6px 4px 12px;font-size:12.5px;font-weight:800}
+.sel-chip button{background:rgba(0,0,0,.08);border:0;border-radius:50%;width:20px;height:20px;cursor:pointer;color:inherit;font-size:11px}
+
+/* card view */
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.kv div{background:var(--card);padding:10px 14px}
+.kv small{display:block;font-size:11px;font-weight:800;color:var(--t3)}
+.kv b{font-size:13.5px;font-weight:800;color:var(--t1);word-break:break-word}
+.kv .wide{grid-column:1/-1}
+.hero{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+.hero .avatar{width:70px;height:70px;font-size:24px;border-radius:20px}
+.hero h2{font-size:21px;font-weight:900}
+.hero .tags{display:flex;gap:7px;flex-wrap:wrap;margin-top:6px}
+
+.toast{position:fixed;bottom:22px;inset-inline-start:22px;z-index:99999;display:flex;align-items:center;gap:10px;padding:13px 20px;border-radius:12px;color:#fff;font-weight:800;font-size:13.5px;max-width:420px;box-shadow:0 16px 40px rgba(0,0,0,.3);animation:fade .3s}
+.toast.success{background:var(--ok)}.toast.error{background:var(--bad)}.toast.info{background:var(--info)}
+.auth{position:fixed;inset:0;background:rgba(11,34,57,.97);display:none;align-items:center;justify-content:center;z-index:99999;padding:20px}
+.auth.on{display:flex}
+.auth .box{background:var(--card);border-radius:22px;padding:42px 38px;max-width:420px;text-align:center;border-top:5px solid var(--gold);color:var(--t1)}
+.auth .box i{font-size:50px;color:var(--bad);margin-bottom:16px}
+.auth .box a{display:inline-block;margin-top:18px;padding:12px 32px;border-radius:10px;background:linear-gradient(145deg,var(--gold-l),var(--gold));color:var(--navy);font-weight:900;text-decoration:none}
+.skel{height:14px;border-radius:7px;background:linear-gradient(90deg,var(--line-2) 25%,var(--line) 50%,var(--line-2) 75%);background-size:200% 100%;animation:sk 1.2s infinite}
+@keyframes sk{to{background-position:-200% 0}}
+@media(max-width:760px){
+  body{padding:10px}.header{padding:18px}.h-text h1{font-size:20px}.h-icon{width:50px;height:50px;font-size:22px}
+  .h-actions{width:100%}.h-actions .btn{flex:1;padding:10px 12px}.h-actions .btn span{display:none}
+  .g2{grid-template-columns:1fr}.bars .row{grid-template-columns:100px 1fr 38px}
+  .modal{border-radius:14px}.m-body{padding:16px;max-height:none}.m-head,.m-foot{padding:12px 16px}
+}
+@media print{body{display:none}}
+</style>
 </head>
 <body>
 
-    <header class="security-header">
-        <h1><i class="fas fa-user-secret"></i> الإرشاد البحري — السجل الأمني</h1>
-        <div style="font-size: 13px;">🕒 <span id="currentTime"></span></div>
-    </header>
+<div class="auth" id="authGate"><div class="box"><i class="fas fa-lock"></i><h2>انتهت الجلسة</h2><p>يجب تسجيل الدخول أولاً للوصول إلى هذه الصفحة.</p><a href="/">العودة للرئيسية</a></div></div>
 
-    <section class="kpi-grid">
-        <div class="kpi-card"><span class="kpi-icon">📋</span><div class="kpi-label">إجمالي السجلات</div><div class="kpi-value" id="kpiTotal">0</div></div>
-        <div class="kpi-card danger"><span class="kpi-icon">🚨</span><div class="kpi-label">مطلوب أمنياً</div><div class="kpi-value" id="kpiWanted">0</div></div>
-        <div class="kpi-card warning"><span class="kpi-icon">👁️</span><div class="kpi-label">تحت المراقبة</div><div class="kpi-value" id="kpiWatch">0</div></div>
-        <div class="kpi-card dark"><span class="kpi-icon">🔒</span><div class="kpi-label">محبوس</div><div class="kpi-value" id="kpiDetained">0</div></div>
-        <div class="kpi-card danger"><span class="kpi-icon">⚠️</span><div class="kpi-label">خطورة عالية/حرجة</div><div class="kpi-value" id="kpiHighRisk">0</div></div>
-    </section>
+<div class="overlay" id="confirmBox" role="dialog" aria-modal="true"><div class="modal sm">
+  <div style="width:64px;height:64px;border-radius:50%;background:var(--bad-bg);color:var(--bad);display:grid;place-items:center;font-size:26px;margin:0 auto 14px"><i class="fas fa-trash-can"></i></div>
+  <h3 style="font-size:18px;font-weight:900;margin-bottom:6px" id="confirmTitle">تأكيد الحذف</h3>
+  <p style="font-size:14px;color:var(--t2);margin-bottom:22px" id="confirmText"></p>
+  <div style="display:flex;gap:10px"><button class="btn btn-line" style="flex:1" id="confirmNo">إلغاء</button><button class="btn btn-danger" style="flex:1" id="confirmYes"><i class="fas fa-trash"></i> حذف</button></div>
+</div></div>
 
-    <main class="main-container">
-        <div class="toolbar">
-            <div class="filters">
-                <input type="text" id="searchInput" placeholder="🔍 بحث بالاسم، البطاقة، الهاتف..." style="min-width: 220px;">
-                <select id="regionFilter"><option value="">📍 كل الأقاليم</option></select>
-                <select id="districtFilter"><option value="">🏙️ كل المناطق</option></select>
-                <select id="roleFilter">
-                    <option value="">👤 كل الأدوار</option>
-                    <option value="منظم شبكة">منظم شبكة</option>
-                    <option value="وسيط">وسيط</option>
-                    <option value="ممول">ممول</option>
-                    <option value="مزور وثائق">مزور وثائق</option>
-                </select>
-                <select id="statusFilter">
-                    <option value="">⚖️ كل الحالات</option>
-                    <option value="موثوق">موثوق</option>
-                    <option value="تحت المراقبة">تحت المراقبة</option>
-                    <option value="حالة سراح">حالة سراح</option>
-                    <option value="مفتش عنده">مفتش عنده</option>
-                    <option value="مطلوب أمنياً">مطلوب أمنياً</option>
-                    <option value="محبوس">محبوس</option>
-                </select>
-                <select id="riskFilter">
-                    <option value="">⚠️ كل المستويات</option>
-                    <option value="منخفض">منخفض</option>
-                    <option value="متوسط">متوسط</option>
-                    <option value="عالي">عالي</option>
-                    <option value="حرج">حرج</option>
-                </select>
-            </div>
-            <div style="display:flex; gap:8px; flex-wrap: wrap;">
-                <button class="btn btn-outline" id="resetFilters">🔄 مسح</button>
-                <button class="btn btn-success" id="exportExcel"><i class="fas fa-file-excel"></i> تصدير Excel</button>
-                <button class="btn btn-warning" id="openImport"><i class="fas fa-file-import"></i> استيراد Excel</button>
-                <button class="btn btn-danger" onclick="window.print()">🖨️ طباعة</button>
-                <button class="btn btn-primary" id="openAddForm">➕ إضافة سجل</button>
-            </div>
-        </div>
+<div class="overlay" id="personModal" role="dialog" aria-modal="true"><div class="modal">
+  <div class="m-head"><h3><i class="fas fa-user-pen" id="pmIcon"></i><span id="pmTitle">إضافة شخص</span></h3><button class="m-x" data-close="personModal" aria-label="إغلاق"><i class="fas fa-xmark"></i></button></div>
+  <div class="m-body">
+    <div class="sec"><h4><i class="fas fa-id-card"></i> الهوية</h4><div class="fgrid">
+      <div class="fg"><label>الاسم <span class="req">*</span></label><input class="fc" id="p_first" autocomplete="off"></div>
+      <div class="fg"><label>اللقب <span class="req">*</span></label><input class="fc" id="p_last" autocomplete="off"></div>
+      <div class="fg"><label>الكنية / اللقب المتداول</label><input class="fc" id="p_alias" placeholder="الاسم المستعار"></div>
+      <div class="fg"><label>اسم الأب</label><input class="fc" id="p_father"></div>
+      <div class="fg"><label>اسم الأم ولقبها</label><input class="fc" id="p_mother"></div>
+      <div class="fg"><label>الجنس</label><select class="fc" id="p_gender"><option value="">—</option><option>ذكر</option><option>أنثى</option></select></div>
+      <div class="fg"><label>تاريخ الولادة</label><input type="date" class="fc" id="p_birth"></div>
+      <div class="fg"><label>مكان الولادة</label><input class="fc" id="p_birthPlace"></div>
+      <div class="fg"><label>الجنسية</label><input class="fc" id="p_nat" value="تونسية"></div>
+      <div class="fg"><label>رقم بطاقة التعريف</label><input class="fc mono" id="p_cin" inputmode="numeric"></div>
+      <div class="fg"><label>رقم جواز السفر</label><input class="fc mono" id="p_passport"></div>
+      <div class="fg"><label>المهنة</label><input class="fc" id="p_job"></div>
+    </div></div>
 
-        <div class="table-wrapper">
-            <div id="loading" style="text-align:center; padding:30px; color:var(--text-muted);">⏳ جاري تحميل البيانات...</div>
-            <div class="table-responsive">
-                <table id="migrantsTable" style="display:none;">
-                    <thead>
-                        <tr>
-                            <th>#</th><th>الصورة</th><th>الاسم الكامل</th><th>رقم البطاقة</th>
-                            <th>الدور</th><th>الهاتف</th><th>الإقليم</th><th>المنطقة</th>
-                            <th>الشبكات</th><th>الوضع</th><th>الخطورة</th><th>الإجراء</th>
-                        </tr>
-                    </thead>
-                    <tbody id="tableBody"></tbody>
-                </table>
-            </div>
-        </div>
-    </main>
+    <div class="sec"><h4><i class="fas fa-phone"></i> الاتصال والإقامة</h4><div class="fgrid">
+      <div class="fg"><label>أرقام الهاتف (افصل بفاصلة)</label><input class="fc mono" id="p_phones" placeholder="22 111 222 , 99 000 111"></div>
+      <div class="fg" style="grid-column:span 2"><label>العنوان</label><input class="fc" id="p_address"></div>
+      <div class="fg full"><label>حسابات التواصل الاجتماعي / التطبيقات</label><input class="fc" id="p_accounts" placeholder="فيسبوك، تيك توك، واتساب…"></div>
+    </div></div>
 
-    <!-- نافذة التفاصيل -->
-    <div class="modal-overlay" id="detailsModal">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h2>📁 الملف الأمني الكامل</h2>
-                <button class="modal-close" onclick="document.getElementById('detailsModal').classList.remove('active')">×</button>
-            </div>
-            <div class="modal-body" id="modalBody"></div>
-        </div>
+    <div class="sec"><h4><i class="fas fa-user-secret"></i> الدور والشبكة</h4><div class="fgrid">
+      <div class="fg"><label>الدور <span class="req">*</span></label><select class="fc" id="p_role"></select></div>
+      <div class="fg"><label>اسم الشبكة / المجموعة</label><input class="fc" id="p_network" list="networkList"><datalist id="networkList"></datalist></div>
+      <div class="fg"><label>مستوى الخطورة</label><select class="fc" id="p_danger"></select></div>
+      <div class="fg"><label>الحالة</label><select class="fc" id="p_status"></select></div>
+      <div class="fg full"><label>تفاصيل الدور (ماذا يفعل؟ أسعار؟ أساليب؟)</label><textarea class="fc" id="p_roleDetail"></textarea></div>
+      <div class="fg full"><label>وسائل النقل / الوسائل المستعملة</label><input class="fc" id="p_vehicles" placeholder="مركبات، قوارب، محركات…"></div>
+    </div></div>
+
+    <div class="sec"><h4><i class="fas fa-location-dot"></i> التمركز الجغرافي</h4><div class="fgrid">
+      <div class="fg"><label>الإقليم</label><select class="fc" id="p_reg"></select><input class="fc" id="p_regFree" placeholder="✍️ اكتب الإقليم..." style="display:none;margin-top:6px"></div>
+      <div class="fg"><label>المنطقة</label><input class="fc geo-search" id="p_zoneSearch" placeholder="🔍 ابحث منطقة..."><select class="fc" id="p_zone"></select><input class="fc" id="p_zoneFree" placeholder="✍️ اكتب المنطقة..." style="display:none;margin-top:6px"></div>
+      <div class="fg"><label>نقطة الانطلاق المعتادة</label><input class="fc" id="p_depPoint" placeholder="شاطئ / ميناء / موقع"></div>
+    </div></div>
+
+    <div class="sec"><h4><i class="fas fa-scale-balanced"></i> الوضعية القضائية</h4><div class="fgrid">
+      <div class="fg"><label>رقم القضية</label><input class="fc mono" id="p_case"></div>
+      <div class="fg"><label>المحكمة / النيابة</label><input class="fc" id="p_court"></div>
+      <div class="fg"><label>تاريخ الإيقاف</label><input type="date" class="fc" id="p_arrest"></div>
+      <div class="fg"><label class="chk" style="padding:0"><input type="checkbox" id="p_wanted"> مبحوث عنه</label></div>
+    </div></div>
+
+    <div class="sec"><h4><i class="fas fa-diagram-project"></i> الروابط مع أشخاص آخرين</h4>
+      <div class="linkbox"><input class="fc" id="lk_search" placeholder="🔍 ابحث عن شخص مسجَّل…"><select class="fc" id="lk_person"></select><input class="fc" id="lk_rel" placeholder="طبيعة الصلة (شقيق، شريك، ممول…)"><button type="button" class="btn btn-line" id="lk_add"><i class="fas fa-plus"></i> ربط</button></div>
+      <div class="sel-chips" id="lk_chips"></div>
     </div>
 
-    <!-- نافذة الإضافة -->
-    <div class="modal-overlay" id="addModal">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h2>➕ إضافة سجل أمني جديد</h2>
-                <button class="modal-close" onclick="document.getElementById('addModal').classList.remove('active')">×</button>
-            </div>
-            <form id="addForm" class="form-grid">
-                <div class="form-group"><label>الاسم *</label><input type="text" name="firstName" required></div>
-                <div class="form-group"><label>اللقب *</label><input type="text" name="lastName" required></div>
-                <div class="form-group"><label>رقم البطاقة *</label><input type="text" name="idCardNumber" required maxlength="20"></div>
-                <div class="form-group"><label>الجنس</label>
-                    <select name="gender"><option value="">--</option><option value="ذكر">ذكر</option><option value="أنثى">أنثى</option></select>
-                </div>
-                <div class="form-group"><label>تاريخ الميلاد</label><input type="date" name="birthDate"></div>
-                <div class="form-group"><label>الهاتف *</label><input type="text" name="phone" required></div>
-                <div class="form-group"><label>هاتف بديل</label><input type="text" name="altPhone"></div>
-                <div class="form-group"><label>العنوان *</label><input type="text" name="address" required></div>
-                <div class="form-group"><label>الإقليم *</label><select name="region" id="formRegion" required><option value="">--</option></select></div>
-                <div class="form-group"><label>المنطقة *</label><select name="district" id="formDistrict" required><option value="">--</option></select></div>
-                <div class="form-group"><label>الدور *</label>
-                    <select name="role" required>
-                        <option value="">--</option><option value="منظم شبكة">منظم شبكة</option>
-                        <option value="وسيط">وسيط</option><option value="ممول">ممول</option>
-                        <option value="مزور وثائق">مزور وثائق</option><option value="أخرى">أخرى</option>
-                    </select>
-                </div>
-                <div class="form-group"><label>الوضع الأمني *</label>
-                    <select name="securityStatus" required>
-                        <option value="تحت المراقبة">تحت المراقبة</option><option value="موثوق">موثوق</option>
-                        <option value="حالة سراح">حالة سراح</option><option value="مفتش عنده">مفتش عنده</option>
-                        <option value="مطلوب أمنياً">مطلوب أمنياً</option><option value="محبوس">محبوس</option>
-                    </select>
-                </div>
-                <div class="form-group"><label>مستوى الخطورة *</label>
-                    <select name="riskLevel" required>
-                        <option value="متوسط">متوسط</option><option value="منخفض">منخفض</option>
-                        <option value="عالي">عالي</option><option value="حرج">حرج</option>
-                    </select>
-                </div>
-                <div class="form-group"><label>الشبكات المرتبطة</label><input type="text" name="linkedNetworks"></div>
-                <div class="form-group"><label>معلومات المركبة / القارب</label><input type="text" name="vehicleInfo"></div>
-                
-                <!-- رفع الصور -->
-                <div class="form-group full"><label>الصورة الشخصية</label><input type="file" name="photo" accept="image/*"></div>
-                <div class="form-group"><label>بطاقة التعريف - أمامي</label><input type="file" name="idCardFront" accept="image/*"></div>
-                <div class="form-group"><label>بطاقة التعريف - خلفي</label><input type="file" name="idCardBack" accept="image/*"></div>
-                
-                <div class="form-group full"><label>ملاحظات أمنية</label><textarea name="notes" rows="3"></textarea></div>
-                <div class="form-actions">
-                    <button type="button" class="btn btn-outline" onclick="document.getElementById('addModal').classList.remove('active')">إلغاء</button>
-                    <button type="submit" class="btn btn-primary">💾 حفظ السجل والصور</button>
-                </div>
-            </form>
-        </div>
+    <div class="sec"><h4><i class="fas fa-circle-info"></i> المصدر والملاحظات</h4><div class="fgrid">
+      <div class="fg" style="grid-column:span 2"><label>مصدر المعلومة</label><input class="fc" id="p_source"></div>
+      <div class="fg"><label>درجة الموثوقية</label><select class="fc" id="p_reliab"></select></div>
+      <div class="fg full"><label>ملاحظات</label><textarea class="fc" id="p_notes" style="min-height:100px"></textarea></div>
+    </div></div>
+  </div>
+  <div class="m-foot"><button class="btn btn-ok" id="p_save"><i class="fas fa-floppy-disk"></i> حفظ</button><button class="btn btn-line" data-close="personModal">إلغاء</button></div>
+</div></div>
+
+<div class="overlay" id="cardModal" role="dialog" aria-modal="true"><div class="modal">
+  <div class="m-head"><h3><i class="fas fa-address-card"></i><span>بطاقة المنظِّم / الوسيط</span></h3><button class="m-x" data-close="cardModal" aria-label="إغلاق"><i class="fas fa-xmark"></i></button></div>
+  <div class="m-body" id="cardBody"></div>
+  <div class="m-foot" id="cardFoot"></div>
+</div></div>
+
+<div class="overlay" id="opModal" role="dialog" aria-modal="true"><div class="modal">
+  <div class="m-head"><h3><i class="fas fa-ship"></i><span id="omTitle">إضافة عملية</span></h3><button class="m-x" data-close="opModal" aria-label="إغلاق"><i class="fas fa-xmark"></i></button></div>
+  <div class="m-body">
+    <div class="sec"><h4><i class="fas fa-calendar-day"></i> المعطيات العامة</h4><div class="fgrid">
+      <div class="fg"><label>تاريخ العملية <span class="req">*</span></label><input type="date" class="fc" id="o_date"></div>
+      <div class="fg"><label>النتيجة</label><select class="fc" id="o_outcome"></select></div>
+      <div class="fg"><label>الوحدة المتدخلة</label><input class="fc" id="o_unit" placeholder="الوحدة / الدورية"></div>
+      <div class="fg"><label>الوجهة</label><input class="fc" id="o_dest" placeholder="مثال: إيطاليا"></div>
+    </div></div>
+    <div class="sec"><h4><i class="fas fa-location-dot"></i> الموقع</h4><div class="fgrid">
+      <div class="fg"><label>الإقليم</label><select class="fc" id="o_reg"></select><input class="fc" id="o_regFree" placeholder="✍️ اكتب الإقليم..." style="display:none;margin-top:6px"></div>
+      <div class="fg"><label>المنطقة</label><input class="fc geo-search" id="o_zoneSearch" placeholder="🔍 ابحث منطقة..."><select class="fc" id="o_zone"></select><input class="fc" id="o_zoneFree" placeholder="✍️ اكتب المنطقة..." style="display:none;margin-top:6px"></div>
+      <div class="fg"><label>نقطة الانطلاق</label><input class="fc" id="o_dep"></div>
+    </div></div>
+    <div class="sec"><h4><i class="fas fa-sailboat"></i> الوسيلة والحصيلة</h4><div class="fgrid">
+      <div class="fg"><label>نوع المركب</label><input class="fc" id="o_craft" placeholder="حديدي، مطاطي، خشبي…"></div>
+      <div class="fg"><label>عدد المحركات</label><input type="number" min="0" class="fc" id="o_engines"></div>
+      <div class="fg"><label>العدد الجملي للمجتازين</label><input type="number" min="0" class="fc" id="o_total"></div>
+      <div class="fg"><label>تم اعتراضهم</label><input type="number" min="0" class="fc" id="o_inter"></div>
+      <div class="fg"><label>تم إنقاذهم</label><input type="number" min="0" class="fc" id="o_resc"></div>
+      <div class="fg"><label>متوفون</label><input type="number" min="0" class="fc" id="o_dead"></div>
+      <div class="fg"><label>مفقودون</label><input type="number" min="0" class="fc" id="o_miss"></div>
+      <div class="fg"><label>الجنسيات</label><input class="fc" id="o_nats" placeholder="تونسية، غينيا، كوت ديفوار…"></div>
+    </div></div>
+    <div class="sec"><h4><i class="fas fa-users-viewfinder"></i> المنظِّمون والوسطاء المتورطون</h4>
+      <div class="linkbox"><input class="fc" id="op_search" placeholder="🔍 ابحث عن شخص مسجَّل…"><select class="fc" id="op_person"></select><select class="fc" id="op_role" style="max-width:190px"></select><button type="button" class="btn btn-line" id="op_add"><i class="fas fa-plus"></i> إضافة</button></div>
+      <div class="sel-chips" id="op_chips"></div>
     </div>
+    <div class="sec"><h4><i class="fas fa-note-sticky"></i> ملاحظات</h4><textarea class="fc" id="o_notes" style="min-height:100px"></textarea></div>
+  </div>
+  <div class="m-foot"><button class="btn btn-ok" id="o_save"><i class="fas fa-floppy-disk"></i> حفظ</button><button class="btn btn-line" data-close="opModal">إلغاء</button></div>
+</div></div>
 
-    <script>
-        // ============ إدارة التوكن (يتوافق مع مشروعك) ============
-        function getAuthHeaders() {
-            const token = localStorage.getItem('accessToken') || localStorage.getItem('token') || localStorage.getItem('authToken');
-            return {
-                'Content-Type': 'application/json',
-                'Authorization': token ? `Bearer ${token}` : ''
-            };
-        }
+<div class="container">
+  <header class="header">
+    <div class="h-main">
+      <div class="h-icon"><i class="fas fa-life-ring"></i></div>
+      <div class="h-text"><h1>الإرشاد البحري</h1><p>سجل المنظِّمين والوسطاء — عمليات الهجرة غير النظامية</p></div>
+    </div>
+    <div class="h-actions">
+      <button class="btn btn-ghost" id="themeBtn" title="الوضع الليلي" style="padding:11px 15px"><i class="fas fa-moon"></i></button>
+      <button class="btn btn-ghost" id="addOpBtn"><i class="fas fa-ship"></i><span>عملية جديدة</span></button>
+      <button class="btn btn-gold" id="addPersonBtn"><i class="fas fa-user-plus"></i><span>شخص جديد</span></button>
+      <button class="btn btn-ghost" onclick="window.close()"><i class="fas fa-arrow-right"></i><span>رجوع</span></button>
+    </div>
+  </header>
+  <div class="secret"><i class="fas fa-shield-halved"></i> وثيقة سرية — للاستعمال الرسمي حصراً · كل عملية دخول وتعديل مسجَّلة</div>
 
-        async function getCSRFToken() {
-            try {
-                const res = await fetch('/api/csrf-token', { credentials: 'include' });
-                const data = await res.json();
-                return data.csrfToken || data.token || '';
-            } catch (e) { return ''; }
-        }
+  <section class="kpis" id="kpis"></section>
 
-        // ============ بيانات الأقاليم ============
-        let geoDataFromDB = {};
+  <nav class="tabs" role="tablist">
+    <button class="tab on" data-tab="dash"><i class="fas fa-chart-pie"></i> لوحة التحليل</button>
+    <button class="tab" data-tab="persons"><i class="fas fa-users"></i> الأشخاص <span class="n" id="nPersons">0</span></button>
+    <button class="tab" data-tab="ops"><i class="fas fa-ship"></i> العمليات <span class="n" id="nOps">0</span></button>
+  </nav>
 
-        async function loadRegions() {
-            try {
-                const res = await fetch('/api/regions', { headers: getAuthHeaders(), credentials: 'include' });
-                if (!res.ok) throw new Error('فشل جلب الأقاليم');
-                const regions = await res.json();
-                regions.forEach(r => { geoDataFromDB[r.name] = r.districts; });
-                populateFilters();
-            } catch (err) { console.error("خطأ في جلب الأقاليم:", err); }
-        }
+  <section class="panel on" id="panel-dash"><div class="grid g2" id="dashGrid"></div></section>
 
-        function populateFilters() {
-            const regionSelect = document.getElementById('regionFilter');
-            const formRegion = document.getElementById('formRegion');
+  <section class="panel" id="panel-persons">
+    <div class="filters">
+      <div class="search"><i class="fas fa-search"></i><input id="fSearch" placeholder="بحث: الاسم، الكنية، البطاقة، الهاتف، رقم الملف، الشبكة…" aria-label="بحث"></div>
+      <select class="fsel" id="fRole" aria-label="الدور"></select>
+      <select class="fsel" id="fStatus" aria-label="الحالة"></select>
+      <select class="fsel" id="fDanger" aria-label="الخطورة"></select>
+      <select class="fsel" id="fReg" aria-label="الإقليم"></select>
+      <select class="fsel" id="fZone" aria-label="المنطقة"></select>
+      <select class="fsel" id="fSort" aria-label="الترتيب"><option value="new">الأحدث</option><option value="name">الاسم</option><option value="danger">الخطورة</option><option value="ops">عدد العمليات</option></select>
+      <label class="chk"><input type="checkbox" id="fWanted"> مبحوث عنهم</label>
+      <button class="btn-sm" id="fReset"><i class="fas fa-rotate-left"></i> مسح</button>
+    </div>
+    <div class="t-card">
+      <div class="t-head"><h2><i class="fas fa-list-ul"></i> سجل المنظِّمين والوسطاء <span class="count" id="pCount">0</span></h2>
+        <div class="t-tools"><button class="btn-sm" id="pPrint"><i class="fas fa-print"></i> طباعة القائمة</button><button class="btn-sm" id="pCsv"><i class="fas fa-file-excel"></i> تصدير</button></div></div>
+      <div class="t-wrap"><table class="dt"><thead><tr><th>#</th><th style="text-align:right">الاسم واللقب</th><th>رقم الملف</th><th>الدور</th><th>الشبكة</th><th>الإقليم / المنطقة</th><th>الحالة</th><th>الخطورة</th><th>الهاتف</th><th>إجراءات</th></tr></thead><tbody id="pBody"></tbody></table></div>
+      <div class="pager" id="pPager"></div>
+    </div>
+  </section>
 
-            for (const r in geoDataFromDB) {
-                regionSelect.innerHTML += `<option value="${r}">${r}</option>`;
-                formRegion.innerHTML += `<option value="${r}">${r}</option>`;
-            }
+  <section class="panel" id="panel-ops">
+    <div class="filters">
+      <div class="search"><i class="fas fa-search"></i><input id="oSearch" placeholder="بحث: رقم العملية، المنطقة، نقطة الانطلاق، المشاركون…" aria-label="بحث"></div>
+      <select class="fsel" id="oReg" aria-label="الإقليم"></select>
+      <select class="fsel" id="oOutcome" aria-label="النتيجة"></select>
+      <label style="font-size:12px;font-weight:800;color:var(--t2)">من</label><input type="date" class="fsel" id="oFrom" style="min-width:140px">
+      <label style="font-size:12px;font-weight:800;color:var(--t2)">إلى</label><input type="date" class="fsel" id="oTo" style="min-width:140px">
+      <button class="btn-sm" id="oReset"><i class="fas fa-rotate-left"></i> مسح</button>
+    </div>
+    <div class="t-card">
+      <div class="t-head"><h2><i class="fas fa-ship"></i> ملفات عمليات الهجرة <span class="count" id="oCount">0</span></h2>
+        <div class="t-tools"><button class="btn-sm" id="oPrint"><i class="fas fa-print"></i> طباعة القائمة</button><button class="btn-sm" id="oCsv"><i class="fas fa-file-excel"></i> تصدير</button></div></div>
+      <div class="t-wrap"><table class="dt"><thead><tr><th>رقم العملية</th><th>التاريخ</th><th>الإقليم / المنطقة</th><th>نقطة الانطلاق</th><th>المركب</th><th>الجملي</th><th>اعتراض</th><th>إنقاذ</th><th>وفيات</th><th>مفقودون</th><th>النتيجة</th><th>المتورطون</th><th>إجراءات</th></tr></thead><tbody id="oBody"></tbody></table></div>
+    </div>
+  </section>
+</div>
 
-            regionSelect.addEventListener('change', (e) => {
-                const dSelect = document.getElementById('districtFilter');
-                dSelect.innerHTML = '<option value="">🏙️ كل المناطق</option>';
-                if (e.target.value && geoDataFromDB[e.target.value]) {
-                    geoDataFromDB[e.target.value].forEach(d => dSelect.innerHTML += `<option value="${d}">${d}</option>`);
-                }
-                fetchMigrants();
-            });
+<script>
+(function () {
+  'use strict';
 
-            formRegion.addEventListener('change', (e) => {
-                const dSelect = document.getElementById('formDistrict');
-                dSelect.innerHTML = '<option value="">--</option>';
-                if (e.target.value && geoDataFromDB[e.target.value]) {
-                    geoDataFromDB[e.target.value].forEach(d => dSelect.innerHTML += `<option value="${d}">${d}</option>`);
-                }
-            });
+  /* ═══════ الثوابت (تُستبدل بقيم السيرفر عند توفّرها عبر /meta) ═══════ */
+  var ROLES = ["منظّم", "وسيط", "ممّول", "ناقل برّي", "مزوّد وسيلة بحرية", "مرشد / قبطان", "أخرى"], STATUSES = ["نشط", "موقوف", "مبحوث عنه", "مفرج عنه", "محال على القضاء", "مجهول المكان", "متوفى"], DANGERS = ["منخفض", "متوسط", "مرتفع"], RELIAB = ["مؤكدة", "محتملة", "غير مؤكدة"], OUTCOMES = ["اعتراض في البحر", "إنقاذ", "إحباط قبل الإبحار", "غرق / حادث", "وصول للوجهة", "أخرى"];
 
-            ['districtFilter','roleFilter','statusFilter','riskFilter'].forEach(id => {
-                document.getElementById(id).addEventListener('change', fetchMigrants);
-            });
-        }
+  // نفس أقاليم ومناطق صفحة الأسطول
+  var FIXED_REGIONS = [
+    'الشمال', 'الساحل', 'الوسط', 'الجنوب',
+    'وحدة الصيانة والإسناد البحري تونس', 'وحدة الصيانة والإسناد البحري المنستير',
+    'وحدة الصيانة والإسناد البحري صفاقس', 'وحدة الصيانة والإسناد البحري جرجيس', 'المجمع الأمني بقبيبة'
+  ];
+  var REGION_LABELS = {
+    'الشمال': '🗺️ الحرس البحري بالشمال', 'الساحل': '🗺️ الحرس البحري بالساحل', 'الوسط': '🗺️ الحرس البحري بالوسط', 'الجنوب': '🗺️ الحرس البحري بالجنوب',
+    'وحدة الصيانة والإسناد البحري تونس': '🛠️ وحدة الصيانة تونس', 'وحدة الصيانة والإسناد البحري المنستير': '🛠️ وحدة الصيانة المنستير',
+    'وحدة الصيانة والإسناد البحري صفاقس': '🛠️ وحدة الصيانة صفاقس', 'وحدة الصيانة والإسناد البحري جرجيس': '🛠️ وحدة الصيانة جرجيس',
+    'المجمع الأمني بقبيبة': '🏛️ المجمع الأمني بقبيبة'
+  };
+  var ZONES_DATA = {
+    'الشمال': ['تونس', 'بنزرت', 'طبرقة', 'منزل بورقيبة', 'غار الملح', 'رأس الجبل', 'منزل تميم', 'قليبية'],
+    'الساحل': ['سوسة', 'المنستير', 'نابل', 'حمامات', 'المهدية', 'قصر هلال', 'هرقلة', 'شربان'],
+    'الوسط': ['صفاقس', 'المهدية', 'قرقنة', 'الوردانين', 'المزونة', 'جبنيانة', 'العامرة'],
+    'الجنوب': ['جرجيس', 'جربة', 'قابس', 'بن قردان', 'مدنين', 'زازيس', 'حومة السوق', 'أجيم'],
+    'وحدة الصيانة والإسناد البحري تونس': ['تونس', 'أريانة', 'بن عروس', 'منوبة'],
+    'وحدة الصيانة والإسناد البحري المنستير': ['المنستير', 'سوسة', 'المهدية'],
+    'وحدة الصيانة والإسناد البحري صفاقس': ['صفاقس', 'قرقنة', 'سيدي بوزيد'],
+    'وحدة الصيانة والإسناد البحري جرجيس': ['جرجيس', 'جربة', 'بن قردان'],
+    'المجمع الأمني بقبيبة': ['قبيبة', 'تونس', 'بنزرت']
+  };
+  var OTHER = '__other__';
+  var PALETTE = ['#d4a017', '#1d4b78', '#0f9d6b', '#d93f3f', '#7048c9', '#2f9fd0', '#e07b39', '#64748b'];
 
-        // ============ الإحصائيات ============
-        async function fetchStats() {
-            try {
-                const res = await fetch('/api/migrants/stats', { headers: getAuthHeaders(), credentials: 'include' });
-                if (!res.ok) return;
-                const s = await res.json();
-                document.getElementById('kpiTotal').textContent = s.total || 0;
-                document.getElementById('kpiWanted').textContent = s.wanted || 0;
-                document.getElementById('kpiWatch').textContent = s.underWatch || 0;
-                document.getElementById('kpiDetained').textContent = s.detained || 0;
-                document.getElementById('kpiHighRisk').textContent = s.highRisk || 0;
-            } catch (err) { console.error(err); }
-        }
+  /* ═══════ الحالة ═══════ */
+  var persons = [], ops = [], meta = { canWrite: true, canDelete: true, privileged: true, region: '' };
+  var editingPerson = null, editingOp = null, pendingConfirm = null, pageNo = 1, PAGE = 25;
+  var formLinks = [], formParts = [];
 
-        // ============ جلب القائمة ============
-        async function fetchMigrants() {
-            const params = new URLSearchParams();
-            const region = document.getElementById('regionFilter').value;
-            const district = document.getElementById('districtFilter').value;
-            const role = document.getElementById('roleFilter').value;
-            const status = document.getElementById('statusFilter').value;
-            const risk = document.getElementById('riskFilter').value;
-            const search = document.getElementById('searchInput').value.trim();
+  /* ═══════ مساعدات ═══════ */
+  function $(s) { return document.querySelector(s); }
+  function $$(s) { return Array.prototype.slice.call(document.querySelectorAll(s)); }
+  function esc(s) { return s == null ? '' : String(s).replace(/[&<>"']/g, function (m) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[m]; }); }
+  function getToken() { try { return localStorage.getItem('marine_token') || localStorage.getItem('token') || localStorage.getItem('authToken') || localStorage.getItem('accessToken') || null; } catch (e) { return null; } }
+  function getCsrf() { try { var m = document.cookie.match(/marine_csrf=([^;]+)/); return m ? decodeURIComponent(m[1]) : ''; } catch (e) { return ''; } }
+  function fmtDate(d) { if (!d) return '—'; var x = new Date(d); if (isNaN(x)) return '—'; return String(x.getDate()).padStart(2, '0') + '/' + String(x.getMonth() + 1).padStart(2, '0') + '/' + x.getFullYear(); }
+  function isoDay(d) { if (!d) return ''; var x = new Date(d); return isNaN(x) ? '' : x.toISOString().slice(0, 10); }
+  function n0(v) { return Number(v) || 0; }
+  function fmtN(v) { return n0(v).toLocaleString('en-US'); }
+  function pName(p) { return ((p.firstName || '') + ' ' + (p.lastName || '')).trim() || '—'; }
+  function initials(p) { return ((p.firstName || '').charAt(0) + (p.lastName || '').charAt(0)) || '؟'; }
+  function regLabel(r) { return REGION_LABELS[r] || r || '—'; }
+  function regShort(r) { return REGION_LABELS[r] ? REGION_LABELS[r].replace(/^\S+\s/, '') : (r || '—'); }
+  function toast(msg, type) {
+    var old = $('.toast'); if (old) old.remove();
+    var t = document.createElement('div'); t.className = 'toast ' + (type || 'info'); t.textContent = msg; document.body.appendChild(t);
+    setTimeout(function () { if (t.parentNode) t.remove(); }, 4200);
+  }
+  function authFail() { $('#authGate').classList.add('on'); }
+  async function api(method, path, body) {
+    var h = { 'Accept': 'application/json', 'Authorization': 'Bearer ' + getToken() };
+    if (body) h['Content-Type'] = 'application/json';
+    if (method !== 'GET') h['X-CSRF-Token'] = getCsrf();
+    var res = await fetch('/api/guidance' + path, { method: method, headers: h, credentials: 'include', body: body ? JSON.stringify(body) : undefined });
+    if (res.status === 401) { authFail(); throw new Error('انتهت الجلسة'); }
+    var j = await res.json().catch(function () { return {}; });
+    if (!res.ok) { var e = new Error(j.error || ('خطأ ' + res.status)); e.status = res.status; e.data = j; throw e; }
+    return j;
+  }
+  function openModal(id) { $('#' + id).classList.add('on'); }
+  function closeModal(id) { $('#' + id).classList.remove('on'); }
+  function askConfirm(title, text, fn) { $('#confirmTitle').textContent = title; $('#confirmText').textContent = text; pendingConfirm = fn; openModal('confirmBox'); $('#confirmNo').focus(); }
+  function opts(list, first) { return (first != null ? '<option value="">' + esc(first) + '</option>' : '') + list.map(function (x) { return '<option value="' + esc(x) + '">' + esc(x) + '</option>'; }).join(''); }
 
-            if (region) params.append('region', region);
-            if (district) params.append('district', district);
-            if (role) params.append('role', role);
-            if (status) params.append('status', status);
-            if (risk) params.append('risk', risk);
-            if (search) params.append('search', search);
+  var ROLE_CLS = { 'منظّم': 'b-bad', 'وسيط': 'b-warn', 'ممّول': 'b-pur', 'ناقل برّي': 'b-info', 'مزوّد وسيلة بحرية': 'b-info', 'مرشد / قبطان': 'b-gold', 'أخرى': 'b-slate' };
+  var STATUS_CLS = { 'نشط': 'b-bad', 'موقوف': 'b-ok', 'مبحوث عنه': 'b-bad', 'مفرج عنه': 'b-warn', 'محال على القضاء': 'b-info', 'مجهول المكان': 'b-slate', 'متوفى': 'b-slate' };
+  var DANGER_CLS = { 'منخفض': 'b-ok', 'متوسط': 'b-warn', 'مرتفع': 'b-bad' };
+  function badge(txt, cls) { return txt ? '<span class="badge ' + (cls || 'b-slate') + '">' + esc(txt) + '</span>' : '<span class="badge b-slate">—</span>'; }
 
-            document.getElementById('loading').style.display = 'block';
-            document.getElementById('migrantsTable').style.display = 'none';
+  /* ═══════ اختيار الإقليم والمنطقة (مطابق لصفحة الأسطول) ═══════ */
+  function geo(prefix) {
+    var reg = $('#' + prefix + '_reg'), regFree = $('#' + prefix + '_regFree'), zone = $('#' + prefix + '_zone'), zoneFree = $('#' + prefix + '_zoneFree'), search = $('#' + prefix + '_zoneSearch');
+    function regionVal() { return reg.value === OTHER ? regFree.value.trim() : reg.value; }
+    function fillRegions() {
+      reg.innerHTML = '<option value="">الإقليم</option>' + FIXED_REGIONS.map(function (r) { return '<option value="' + esc(r) + '">' + esc(REGION_LABELS[r]) + '</option>'; }).join('') + '<option value="' + OTHER + '">➕ إضافة إقليم آخر...</option>';
+    }
+    function fillZones(keep) {
+      var r = regionVal(), zs = ZONES_DATA[r] || [], q = (search.value || '').trim();
+      var list = q ? zs.filter(function (z) { return z.indexOf(q) !== -1; }) : zs;
+      if (!r) { zone.innerHTML = '<option value="">المنطقة</option>'; zone.value = ''; zoneFree.style.display = 'none'; return; }
+      zone.innerHTML = '<option value="">المنطقة</option>' + list.map(function (z) { return '<option value="' + esc(z) + '">' + esc(z) + '</option>'; }).join('') + '<option value="' + OTHER + '">➕ إضافة منطقة أخرى...</option>';
+      if (keep != null) zone.value = keep;
+      zoneFree.style.display = zone.value === OTHER ? '' : 'none';
+    }
+    reg.addEventListener('change', function () { regFree.style.display = reg.value === OTHER ? '' : 'none'; if (reg.value === OTHER) regFree.focus(); search.value = ''; fillZones(''); });
+    regFree.addEventListener('input', function () { fillZones(''); });
+    zone.addEventListener('change', function () { zoneFree.style.display = zone.value === OTHER ? '' : 'none'; if (zone.value === OTHER) zoneFree.focus(); });
+    search.addEventListener('input', function () { fillZones(zone.value); });
+    fillRegions(); fillZones('');
+    return {
+      get: function () { return { region: regionVal(), zone: zone.value === OTHER ? zoneFree.value.trim() : zone.value }; },
+      set: function (r, z) {
+        r = r || ''; z = z || '';
+        if (r && FIXED_REGIONS.indexOf(r) === -1) { reg.value = OTHER; regFree.value = r; regFree.style.display = ''; } else { reg.value = r; regFree.value = ''; regFree.style.display = 'none'; }
+        search.value = ''; fillZones('');
+        if (z && (ZONES_DATA[r] || []).indexOf(z) === -1) { zone.value = OTHER; zoneFree.value = z; zoneFree.style.display = ''; } else { zone.value = z; zoneFree.value = ''; zoneFree.style.display = 'none'; }
+      },
+      lock: function (r) { if (r) { this.set(r, ''); reg.disabled = true; regFree.disabled = true; } else { reg.disabled = false; regFree.disabled = false; } }
+    };
+  }
+  var pGeo, oGeo;
 
-            try {
-                const res = await fetch('/api/migrants?' + params.toString(), { headers: getAuthHeaders(), credentials: 'include' });
-                if (!res.ok) throw new Error('فشل الاتصال بالخادم');
-                const data = await res.json();
+  /* ═══════ تحميل البيانات ═══════ */
+  async function loadAll() {
+    $('#pBody').innerHTML = '<tr><td colspan="10"><div class="skel" style="margin:14px"></div><div class="skel" style="margin:14px"></div></td></tr>';
+    try {
+      var r = await Promise.all([api('GET', '/persons'), api('GET', '/operations')]);
+      persons = r[0] || []; ops = r[1] || [];
+    } catch (e) {
+      if (e.status !== undefined || !$('#authGate').classList.contains('on')) toast(e.message, 'error');
+      persons = []; ops = [];
+    }
+    refreshAll();
+  }
+  function refreshAll() {
+    var counts = opCounts();
+    persons.forEach(function (p) { p._ops = counts[p._id] || 0; });
+    $('#nPersons').textContent = persons.length; $('#nOps').textContent = ops.length;
+    renderKpis(); renderDash(); fillFilterOptions(); renderPersons(); renderOps(); fillNetworkList();
+  }
+  function opCounts() { var c = {}; ops.forEach(function (o) { (o.participants || []).forEach(function (x) { c[x.personId] = (c[x.personId] || 0) + 1; }); }); return c; }
+  function personById(id) { for (var i = 0; i < persons.length; i++) if (persons[i]._id === id) return persons[i]; return null; }
+  function fillNetworkList() {
+    var set = {}; persons.forEach(function (p) { if (p.networkName) set[p.networkName] = 1; });
+    $('#networkList').innerHTML = Object.keys(set).map(function (n) { return '<option value="' + esc(n) + '">'; }).join('');
+  }
 
-                document.getElementById('loading').style.display = 'none';
-                document.getElementById('migrantsTable').style.display = 'table';
+  /* ═══════ المؤشرات ═══════ */
+  function renderKpis() {
+    var org = persons.filter(function (p) { return p.role === 'منظّم'; }).length;
+    var mid = persons.filter(function (p) { return p.role === 'وسيط'; }).length;
+    var wanted = persons.filter(function (p) { return p.wanted || p.status === 'مبحوث عنه'; }).length;
+    var high = persons.filter(function (p) { return p.danger === 'مرتفع'; }).length;
+    var mig = ops.reduce(function (s, o) { return s + n0(o.migrantsTotal); }, 0);
+    var lost = ops.reduce(function (s, o) { return s + n0(o.deceased) + n0(o.missing); }, 0);
+    var nets = {}; persons.forEach(function (p) { if (p.networkName) nets[p.networkName] = 1; });
+    var K = [
+      ['fa-users', persons.length, 'إجمالي الأشخاص', '#d4a017', 'var(--gold-bg)'], ['fa-user-secret', org, 'منظِّمون', '#d93f3f', 'var(--bad-bg)'],
+      ['fa-handshake', mid, 'وسطاء', '#d97706', 'var(--warn-bg)'], ['fa-person-circle-exclamation', wanted, 'مبحوث عنهم', '#d93f3f', 'var(--bad-bg)'],
+      ['fa-triangle-exclamation', high, 'خطورة مرتفعة', '#d97706', 'var(--warn-bg)'], ['fa-diagram-project', Object.keys(nets).length, 'شبكات مرصودة', '#7048c9', 'var(--pur-bg)'],
+      ['fa-ship', ops.length, 'عمليات مسجَّلة', '#1d4b78', 'var(--info-bg)'], ['fa-people-group', fmtN(mig), 'مجتازون (جملي)', '#0f9d6b', 'var(--ok-bg)'],
+      ['fa-heart-crack', fmtN(lost), 'وفيات ومفقودون', '#d93f3f', 'var(--bad-bg)']
+    ];
+    $('#kpis').innerHTML = K.map(function (k) { return '<div class="kpi" style="--c:' + k[3] + ';--cb:' + k[4] + '"><i class="fas ' + k[0] + '"></i><div><div class="v">' + k[1] + '</div><div class="l">' + k[2] + '</div></div></div>'; }).join('');
+  }
 
-                const tbody = document.getElementById('tableBody');
-                tbody.innerHTML = '';
+  /* ═══════ لوحة التحليل ═══════ */
+  function countBy(list, fn) { var m = {}; list.forEach(function (x) { var k = fn(x); if (k) m[k] = (m[k] || 0) + 1; }); return Object.keys(m).map(function (k) { return { label: k, value: m[k] }; }).sort(function (a, b) { return b.value - a.value; }); }
+  function barList(items, max) {
+    if (!items.length) return '<div class="empty"><i class="fas fa-chart-simple"></i>لا توجد بيانات</div>';
+    var top = items.slice(0, max || 8), mx = Math.max.apply(null, top.map(function (i) { return i.value; })) || 1;
+    return '<div class="bars">' + top.map(function (i) { return '<div class="row"><div class="lb" title="' + esc(i.label) + '">' + esc(i.label) + '</div><div class="tr"><div class="fl" style="width:' + Math.round(i.value / mx * 100) + '%"></div></div><div class="vv">' + fmtN(i.value) + '</div></div>'; }).join('') + '</div>';
+  }
+  function donut(items) {
+    var tot = items.reduce(function (s, i) { return s + i.value; }, 0);
+    if (!tot) return '<div class="empty"><i class="fas fa-chart-pie"></i>لا توجد بيانات</div>';
+    var acc = 0, stops = items.map(function (i, k) { var from = acc / tot * 100; acc += i.value; return PALETTE[k % PALETTE.length] + ' ' + from + '% ' + (acc / tot * 100) + '%'; });
+    return '<div class="donut-wrap"><div class="donut" data-c="' + tot + '" style="background:conic-gradient(' + stops.join(',') + ')"></div><div class="legend">' +
+      items.map(function (i, k) { return '<span><i style="background:' + PALETTE[k % PALETTE.length] + '"></i>' + esc(i.label) + '<b>' + i.value + '</b></span>'; }).join('') + '</div></div>';
+  }
+  function monthSeries() {
+    var out = [], now = new Date();
+    for (var i = 11; i >= 0; i--) { var d = new Date(now.getFullYear(), now.getMonth() - i, 1); out.push({ key: d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'), lab: String(d.getMonth() + 1).padStart(2, '0') + '/' + String(d.getFullYear()).slice(2), n: 0, mig: 0 }); }
+    ops.forEach(function (o) { var k = isoDay(o.date).slice(0, 7); out.forEach(function (m) { if (m.key === k) { m.n++; m.mig += n0(o.migrantsTotal); } }); });
+    return out;
+  }
+  function card(icon, title, body) { return '<div class="card"><div class="card-head"><h3><i class="fas ' + icon + '"></i> ' + title + '</h3></div><div class="card-body">' + body + '</div></div>'; }
+  function renderDash() {
+    var ser = monthSeries(), mx = Math.max.apply(null, ser.map(function (m) { return m.n; }).concat([1]));
+    var cols = '<div class="cols">' + ser.map(function (m) { return '<div class="c" title="' + m.n + ' عملية — ' + m.mig + ' مجتاز"><span class="n">' + (m.n || '') + '</span><div class="b" style="height:' + Math.round(m.n / mx * 140) + 'px"></div><span class="m">' + m.lab + '</span></div>'; }).join('') + '</div>';
+    var zones = {}; persons.concat(ops).forEach(function (x) { if (x.zone) zones[x.zone] = (zones[x.zone] || 0) + 1; });
+    var topZones = Object.keys(zones).map(function (k) { return { label: k, value: zones[k] }; }).sort(function (a, b) { return b.value - a.value; });
+    var topP = persons.filter(function (p) { return p._ops > 0; }).sort(function (a, b) { return b._ops - a._ops; }).slice(0, 6);
+    var tp = topP.length ? '<table class="mini"><thead><tr><th>الاسم</th><th>الدور</th><th>العمليات</th></tr></thead><tbody>' + topP.map(function (p) { return '<tr class="click" data-open="' + p._id + '"><td><b>' + esc(pName(p)) + '</b></td><td>' + badge(p.role, ROLE_CLS[p.role]) + '</td><td><b>' + p._ops + '</b></td></tr>'; }).join('') + '</tbody></table>' : '<div class="empty"><i class="fas fa-user-slash"></i>لا توجد عمليات مرتبطة بأشخاص بعد</div>';
+    var nets = {}; persons.forEach(function (p) { if (p.networkName) { nets[p.networkName] = nets[p.networkName] || { n: 0, high: 0 }; nets[p.networkName].n++; if (p.danger === 'مرتفع') nets[p.networkName].high++; } });
+    var nl = Object.keys(nets).sort(function (a, b) { return nets[b].n - nets[a].n; }).slice(0, 6);
+    var nt = nl.length ? '<table class="mini"><thead><tr><th>الشبكة</th><th>الأعضاء</th><th>خطورة مرتفعة</th></tr></thead><tbody>' + nl.map(function (k) { return '<tr class="click" data-net="' + esc(k) + '"><td><b>' + esc(k) + '</b></td><td>' + nets[k].n + '</td><td>' + nets[k].high + '</td></tr>'; }).join('') + '</tbody></table>' : '<div class="empty"><i class="fas fa-diagram-project"></i>لم تُسجَّل شبكات بعد</div>';
+    var outcomes = countBy(ops, function (o) { return o.outcome; });
+    $('#dashGrid').innerHTML =
+      card('fa-map-location-dot', 'الأشخاص حسب الإقليم', barList(countBy(persons, function (p) { return p.region; }).map(function (i) { return { label: REGION_LABELS[i.label] ? REGION_LABELS[i.label].replace(/^\S+\s/, '') : i.label, value: i.value }; }))) +
+      card('fa-user-secret', 'توزيع الأدوار', donut(countBy(persons, function (p) { return p.role; }))) +
+      card('fa-calendar-days', 'العمليات خلال آخر 12 شهراً', cols) +
+      card('fa-triangle-exclamation', 'مستوى الخطورة', donut(countBy(persons, function (p) { return p.danger; }))) +
+      card('fa-location-crosshairs', 'أكثر المناطق نشاطاً', barList(topZones)) +
+      card('fa-flag-checkered', 'نتائج العمليات', donut(outcomes)) +
+      card('fa-ranking-star', 'الأكثر ظهوراً في العمليات', tp) +
+      card('fa-diagram-project', 'أكبر الشبكات', nt);
+  }
 
-                if (data.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="12" style="padding:20px; color:#666;">لا توجد نتائج مطابقة</td></tr>';
-                    return;
-                }
+  /* ═══════ الأشخاص: ترشيح وعرض ═══════ */
+  function fillFilterOptions() {
+    function keep(id, html) { var el = $(id), v = el.value; el.innerHTML = html; el.value = v; if (el.value !== v) el.value = ''; }
+    keep('#fRole', opts(ROLES, 'كل الأدوار')); keep('#fStatus', opts(STATUSES, 'كل الحالات')); keep('#fDanger', opts(DANGERS, 'كل مستويات الخطورة'));
+    var regs = FIXED_REGIONS.slice(); persons.concat(ops).forEach(function (x) { if (x.region && regs.indexOf(x.region) === -1) regs.push(x.region); });
+    var rh = '<option value="">كل الأقاليم</option>' + regs.map(function (r) { return '<option value="' + esc(r) + '">' + esc(regLabel(r)) + '</option>'; }).join('');
+    keep('#fReg', rh); keep('#oReg', rh);
+    var r = $('#fReg').value, zs = (ZONES_DATA[r] || []).slice(); persons.forEach(function (p) { if ((!r || p.region === r) && p.zone && zs.indexOf(p.zone) === -1) zs.push(p.zone); });
+    keep('#fZone', opts(r ? zs : allZones(), 'كل المناطق')); keep('#oOutcome', opts(OUTCOMES, 'كل النتائج'));
+  }
+  function allZones() { var s = {}; Object.keys(ZONES_DATA).forEach(function (k) { ZONES_DATA[k].forEach(function (z) { s[z] = 1; }); }); persons.concat(ops).forEach(function (x) { if (x.zone) s[x.zone] = 1; }); return Object.keys(s).sort(); }
+  var DANGER_RANK = { 'مرتفع': 3, 'متوسط': 2, 'منخفض': 1 };
+  function filteredPersons() {
+    var q = ($('#fSearch').value || '').trim().toLowerCase(), role = $('#fRole').value, st = $('#fStatus').value, dg = $('#fDanger').value, rg = $('#fReg').value, zn = $('#fZone').value, w = $('#fWanted').checked;
+    var out = persons.filter(function (p) {
+      if (role && p.role !== role) return false; if (st && p.status !== st) return false; if (dg && p.danger !== dg) return false;
+      if (rg && p.region !== rg) return false; if (zn && p.zone !== zn) return false; if (w && !(p.wanted || p.status === 'مبحوث عنه')) return false;
+      if (q) { var t = [p.firstName, p.lastName, p.alias, p.cin, p.fileNo, p.networkName, p.departurePoint, p.fatherName, (p.phones || []).join(' ')].join(' ').toLowerCase(); if (t.indexOf(q) === -1) return false; }
+      return true;
+    });
+    var s = $('#fSort').value;
+    if (s === 'name') out.sort(function (a, b) { return pName(a).localeCompare(pName(b), 'ar'); });
+    else if (s === 'danger') out.sort(function (a, b) { return (DANGER_RANK[b.danger] || 0) - (DANGER_RANK[a.danger] || 0); });
+    else if (s === 'ops') out.sort(function (a, b) { return (b._ops || 0) - (a._ops || 0); });
+    return out;
+  }
+  function renderPersons() {
+    var list = filteredPersons(); $('#pCount').textContent = list.length;
+    var pages = Math.max(1, Math.ceil(list.length / PAGE)); if (pageNo > pages) pageNo = pages;
+    var slice = list.slice((pageNo - 1) * PAGE, pageNo * PAGE);
+    if (!slice.length) {
+      $('#pBody').innerHTML = '<tr><td colspan="10"><div class="empty"><i class="fas ' + (persons.length ? 'fa-magnifying-glass' : 'fa-user-secret') + '"></i>' + (persons.length ? 'لا توجد نتائج مطابقة' : 'لا توجد سجلات بعد — ابدأ بإضافة شخص جديد') + '</div></td></tr>';
+    } else {
+      $('#pBody').innerHTML = slice.map(function (p, i) {
+        var w = p.wanted || p.status === 'مبحوث عنه';
+        return '<tr class="' + (w ? 'wanted' : '') + '"><td>' + ((pageNo - 1) * PAGE + i + 1) + '</td>' +
+          '<td class="who"><div class="person"><span class="avatar">' + esc(initials(p)) + '</span><div><strong data-open="' + p._id + '">' + esc(pName(p)) + '</strong><small>' + (p.alias ? 'الكنية: ' + esc(p.alias) : '') + (p.cin ? (p.alias ? ' · ' : '') + '<span class="mono">' + esc(p.cin) + '</span>' : '') + '</small></div></div></td>' +
+          '<td><span class="mono">' + esc(p.fileNo || '—') + '</span></td><td>' + badge(p.role, ROLE_CLS[p.role]) + '</td><td>' + esc(p.networkName || '—') + '</td>' +
+          '<td>' + esc(regShort(p.region)) + (p.zone ? '<small style="display:block;color:var(--t3)">' + esc(p.zone) + '</small>' : '') + '</td>' +
+          '<td>' + badge(p.status, STATUS_CLS[p.status]) + '</td><td>' + badge(p.danger, DANGER_CLS[p.danger]) + '</td>' +
+          '<td>' + ((p.phones && p.phones.length) ? '<span class="mono">' + esc(p.phones[0]) + '</span>' + (p.phones.length > 1 ? ' <span class="chip">+' + (p.phones.length - 1) + '</span>' : '') : '—') + '</td>' +
+          '<td><div class="acts"><button class="ib v" data-open="' + p._id + '" title="البطاقة"><i class="fas fa-eye"></i></button>' +
+          '<button class="ib p" data-pprint="' + p._id + '" title="طباعة البطاقة"><i class="fas fa-print"></i></button>' +
+          (meta.canWrite ? '<button class="ib e" data-pedit="' + p._id + '" title="تعديل"><i class="fas fa-pen"></i></button>' : '') +
+          (meta.canDelete ? '<button class="ib d" data-pdel="' + p._id + '" title="حذف"><i class="fas fa-trash"></i></button>' : '') + '</div></td></tr>';
+      }).join('');
+    }
+    var pg = '';
+    for (var k = 1; k <= pages; k++) { if (k === 1 || k === pages || Math.abs(k - pageNo) <= 2) pg += '<button data-page="' + k + '" class="' + (k === pageNo ? 'on' : '') + '">' + k + '</button>'; else if (Math.abs(k - pageNo) === 3) pg += '<span>…</span>'; }
+    $('#pPager').innerHTML = '<span>عرض ' + (list.length ? ((pageNo - 1) * PAGE + 1) : 0) + '–' + Math.min(pageNo * PAGE, list.length) + ' من ' + list.length + '</span><div class="pg"><button data-page="' + (pageNo - 1) + '" ' + (pageNo <= 1 ? 'disabled' : '') + '><i class="fas fa-chevron-right"></i></button>' + pg + '<button data-page="' + (pageNo + 1) + '" ' + (pageNo >= pages ? 'disabled' : '') + '><i class="fas fa-chevron-left"></i></button></div>';
+  }
 
-                data.forEach((m, index) => {
-                    const row = document.createElement('tr');
-                    const statusClass = `badge-${m.securityStatus.replace(/\s+/g, '-')}`;
-                    const riskClass = `risk-${m.riskLevel}`;
-                    const imageUrl = m.photoUrl || `https://ui-avatars.com/api/?name=${m.firstName}+${m.lastName}&background=0f172a&color=fff&size=128`;
+  /* ═══════ العمليات: عرض ═══════ */
+  function filteredOps() {
+    var q = ($('#oSearch').value || '').trim().toLowerCase(), rg = $('#oReg').value, oc = $('#oOutcome').value, fr = $('#oFrom').value, to = $('#oTo').value;
+    return ops.filter(function (o) {
+      if (rg && o.region !== rg) return false; if (oc && o.outcome !== oc) return false;
+      var d = isoDay(o.date); if (fr && d < fr) return false; if (to && d > to) return false;
+      if (q) { var names = (o.participants || []).map(function (x) { var p = personById(x.personId); return p ? pName(p) : ''; }).join(' '); var t = [o.opNo, o.zone, o.region, o.departurePoint, o.craftType, o.destination, o.unit, names].join(' ').toLowerCase(); if (t.indexOf(q) === -1) return false; }
+      return true;
+    });
+  }
+  function partNames(o) { return (o.participants || []).map(function (x) { var p = personById(x.personId); return { id: x.personId, name: p ? pName(p) : 'غير متاح', role: x.role || (p && p.role) || '' }; }); }
+  function renderOps() {
+    var list = filteredOps(); $('#oCount').textContent = list.length;
+    if (!list.length) { $('#oBody').innerHTML = '<tr><td colspan="13"><div class="empty"><i class="fas fa-ship"></i>' + (ops.length ? 'لا توجد نتائج مطابقة' : 'لا توجد عمليات مسجَّلة بعد') + '</div></td></tr>'; return; }
+    var oc = { 'اعتراض في البحر': 'b-info', 'إنقاذ': 'b-ok', 'إحباط قبل الإبحار': 'b-gold', 'غرق / حادث': 'b-bad', 'وصول للوجهة': 'b-warn', 'أخرى': 'b-slate' };
+    $('#oBody').innerHTML = list.map(function (o) {
+      var ps = partNames(o);
+      return '<tr><td><span class="mono">' + esc(o.opNo || '—') + '</span></td><td><span class="mono">' + fmtDate(o.date) + '</span></td>' +
+        '<td>' + esc(regShort(o.region)) + (o.zone ? '<small style="display:block;color:var(--t3)">' + esc(o.zone) + '</small>' : '') + '</td><td>' + esc(o.departurePoint || '—') + '</td>' +
+        '<td>' + esc(o.craftType || '—') + (o.enginesCount ? '<small style="display:block;color:var(--t3)">' + o.enginesCount + ' محرك</small>' : '') + '</td>' +
+        '<td><b>' + fmtN(o.migrantsTotal) + '</b></td><td>' + fmtN(o.intercepted) + '</td><td>' + fmtN(o.rescued) + '</td>' +
+        '<td style="color:' + (o.deceased ? 'var(--bad)' : '') + ';font-weight:900">' + fmtN(o.deceased) + '</td><td style="color:' + (o.missing ? 'var(--bad)' : '') + ';font-weight:900">' + fmtN(o.missing) + '</td>' +
+        '<td>' + badge(o.outcome, oc[o.outcome]) + '</td>' +
+        '<td>' + (ps.length ? '<div class="chips">' + ps.map(function (x) { return '<span class="chip" style="cursor:pointer" data-open="' + x.id + '" title="' + esc(x.role) + '">' + esc(x.name) + '</span>'; }).join('') + '</div>' : '—') + '</td>' +
+        '<td><div class="acts">' + (meta.canWrite ? '<button class="ib e" data-oedit="' + o._id + '" title="تعديل"><i class="fas fa-pen"></i></button>' : '') + (meta.canDelete ? '<button class="ib d" data-odel="' + o._id + '" title="حذف"><i class="fas fa-trash"></i></button>' : '') + '</div></td></tr>';
+    }).join('');
+  }
 
-                    row.innerHTML = `
-                        <td>${index + 1}</td>
-                        <td><img src="${imageUrl}" class="avatar" alt="صورة"></td>
-                        <td style="font-weight:bold;">${m.firstName} ${m.lastName}</td>
-                        <td>${m.idCardNumber}</td>
-                        <td>${m.role}</td>
-                        <td>${m.phone || '-'}</td>
-                        <td>${m.region || '-'}</td>
-                        <td>${m.district || '-'}</td>
-                        <td style="color:#dc2626; font-weight:bold;">${m.linkedNetworks || '-'}</td>
-                        <td><span class="badge ${statusClass}">${m.securityStatus}</span></td>
-                        <td><span class="risk-badge ${riskClass}">${m.riskLevel}</span></td>
-                        <td><button class="btn btn-primary" style="padding:4px 10px;font-size:12px;">👁️ عرض</button></td>
-                    `;
-                    row.addEventListener('click', () => showDetails(m._id));
-                    tbody.appendChild(row);
-                });
-            } catch (err) {
-                document.getElementById('loading').innerHTML = `<span style="color:red;">❌ خطأ: ${err.message}</span>`;
-            }
-        }
+  /* ═══════ نموذج الشخص ═══════ */
+  function renderLinkChips() {
+    $('#lk_chips').innerHTML = formLinks.map(function (l, i) { var p = personById(l.personId); return '<span class="sel-chip">' + esc(p ? pName(p) : 'غير متاح') + (l.relation ? ' — ' + esc(l.relation) : '') + '<button type="button" data-rmlink="' + i + '"><i class="fas fa-xmark"></i></button></span>'; }).join('');
+  }
+  function fillPersonPicker(selId, searchId, excludeId) {
+    var q = ($(searchId).value || '').trim().toLowerCase();
+    var list = persons.filter(function (p) { return p._id !== excludeId && (!q || (pName(p) + ' ' + (p.alias || '') + ' ' + (p.cin || '') + ' ' + (p.fileNo || '')).toLowerCase().indexOf(q) !== -1); }).slice(0, 60);
+    $(selId).innerHTML = list.length ? list.map(function (p) { return '<option value="' + p._id + '">' + esc(pName(p) + (p.alias ? ' «' + p.alias + '»' : '') + ' — ' + p.role) + '</option>'; }).join('') : '<option value="">لا نتائج</option>';
+  }
+  function openPerson(p) {
+    editingPerson = p ? p._id : null;
+    $('#pmTitle').textContent = p ? 'تعديل: ' + pName(p) : 'إضافة منظِّم / وسيط جديد';
+    $$('#personModal .fc').forEach(function (el) { el.classList.remove('err'); });
+    function set(id, v) { $(id).value = v == null ? '' : v; }
+    p = p || {};
+    set('#p_first', p.firstName); set('#p_last', p.lastName); set('#p_alias', p.alias); set('#p_father', p.fatherName); set('#p_mother', p.motherName); set('#p_gender', p.gender);
+    set('#p_birth', isoDay(p.birthDate)); set('#p_birthPlace', p.birthPlace); set('#p_nat', p.nationality || 'تونسية'); set('#p_cin', p.cin); set('#p_passport', p.passportNo); set('#p_job', p.profession);
+    set('#p_phones', (p.phones || []).join(' , ')); set('#p_address', p.address); set('#p_accounts', p.accounts);
+    set('#p_role', p.role || 'منظّم'); set('#p_network', p.networkName); set('#p_danger', p.danger || 'متوسط'); set('#p_status', p.status || 'نشط'); set('#p_roleDetail', p.roleDetail); set('#p_vehicles', p.vehiclesUsed);
+    set('#p_depPoint', p.departurePoint); set('#p_case', p.caseNumber); set('#p_court', p.court); set('#p_arrest', isoDay(p.arrestDate)); $('#p_wanted').checked = !!p.wanted;
+    set('#p_source', p.sourceInfo); set('#p_reliab', p.reliability); set('#p_notes', p.notes);
+    pGeo.lock(null); pGeo.set(p.region || '', p.zone || '');
+    if (!meta.privileged && meta.region) pGeo.lock(meta.region);
+    formLinks = (p.links || []).map(function (l) { return { personId: l.personId, relation: l.relation || '' }; });
+    $('#lk_search').value = ''; $('#lk_rel').value = ''; fillPersonPicker('#lk_person', '#lk_search', p._id); renderLinkChips();
+    openModal('personModal'); setTimeout(function () { $('#p_first').focus(); }, 150);
+  }
+  function collectPerson() {
+    var g = pGeo.get(), bad = false;
+    ['#p_first', '#p_last'].forEach(function (id) { var el = $(id); if (!el.value.trim()) { el.classList.add('err'); bad = true; } else el.classList.remove('err'); });
+    if (bad) { toast('الاسم واللقب مطلوبان', 'error'); return null; }
+    return {
+      firstName: $('#p_first').value.trim(), lastName: $('#p_last').value.trim(), alias: $('#p_alias').value.trim(), fatherName: $('#p_father').value.trim(), motherName: $('#p_mother').value.trim(),
+      gender: $('#p_gender').value, birthDate: $('#p_birth').value || null, birthPlace: $('#p_birthPlace').value.trim(), nationality: $('#p_nat').value.trim(), cin: $('#p_cin').value.trim(),
+      passportNo: $('#p_passport').value.trim(), profession: $('#p_job').value.trim(), phones: $('#p_phones').value, address: $('#p_address').value.trim(), accounts: $('#p_accounts').value.trim(),
+      role: $('#p_role').value, networkName: $('#p_network').value.trim(), danger: $('#p_danger').value, status: $('#p_status').value, roleDetail: $('#p_roleDetail').value.trim(),
+      vehiclesUsed: $('#p_vehicles').value.trim(), region: g.region, zone: g.zone, departurePoint: $('#p_depPoint').value.trim(), caseNumber: $('#p_case').value.trim(), court: $('#p_court').value.trim(),
+      arrestDate: $('#p_arrest').value || null, wanted: $('#p_wanted').checked, sourceInfo: $('#p_source').value.trim(), reliability: $('#p_reliab').value, notes: $('#p_notes').value.trim(), links: formLinks
+    };
+  }
+  async function savePerson() {
+    var data = collectPerson(); if (!data) return;
+    var btn = $('#p_save'); btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري الحفظ...';
+    try {
+      var r = editingPerson ? await api('PUT', '/persons/' + editingPerson, data) : await api('POST', '/persons', data);
+      toast(editingPerson ? 'تم تحديث السجل' : 'تم التسجيل — رقم الملف ' + (r.fileNo || ''), 'success');
+      closeModal('personModal'); await loadAll();
+    } catch (e) {
+      if (e.status === 409 && e.data && e.data.existingId && confirm(e.message + '\nهل تريد فتح السجل الموجود؟')) { closeModal('personModal'); showCard(e.data.existingId); }
+      else toast(e.message, 'error');
+    } finally { btn.disabled = false; btn.innerHTML = '<i class="fas fa-floppy-disk"></i> حفظ'; }
+  }
 
-        // ============ عرض التفاصيل ============
-        async function showDetails(id) {
-            try {
-                const res = await fetch(`/api/migrants/${id}`, { headers: getAuthHeaders(), credentials: 'include' });
-                if (!res.ok) throw new Error('فشل جلب التفاصيل');
-                const m = await res.json();
-                
-                const imageUrl = m.photoUrl || `https://ui-avatars.com/api/?name=${m.firstName}+${m.lastName}&background=0f172a&color=fff&size=256`;
-                const statusClass = `badge-${m.securityStatus.replace(/\s+/g, '-')}`;
-                const riskClass = `risk-${m.riskLevel}`;
-                const formatDate = (d) => d ? new Date(d).toLocaleDateString('ar-EG') : '-';
+  /* ═══════ بطاقة الشخص ═══════ */
+  function kv(label, val, wide) { return '<div' + (wide ? ' class="wide"' : '') + '><small>' + esc(label) + '</small><b>' + (val === '' || val == null ? '—' : esc(val)) + '</b></div>'; }
+  function personOps(p) { return ops.filter(function (o) { return (o.participants || []).some(function (x) { return x.personId === p._id; }); }).sort(function (a, b) { return new Date(b.date) - new Date(a.date); }); }
+  function showCard(id) {
+    var p = personById(id); if (!p) { toast('السجل غير متاح', 'error'); return; }
+    var po = personOps(p), w = p.wanted || p.status === 'مبحوث عنه';
+    var links = (p.links || []).map(function (l) { var q = personById(l.personId); return q ? '<span class="sel-chip" style="cursor:pointer" data-open="' + q._id + '">' + esc(pName(q)) + (l.relation ? ' — ' + esc(l.relation) : '') + '</span>' : ''; }).join('');
+    var back = persons.filter(function (q) { return (q.links || []).some(function (l) { return l.personId === p._id; }); }).map(function (q) { var l = q.links.filter(function (x) { return x.personId === p._id; })[0]; return '<span class="sel-chip" style="cursor:pointer" data-open="' + q._id + '">' + esc(pName(q)) + (l && l.relation ? ' — ' + esc(l.relation) : '') + '</span>'; }).join('');
+    $('#cardBody').innerHTML =
+      '<div class="hero"><span class="avatar">' + esc(initials(p)) + '</span><div><h2>' + esc(pName(p)) + (p.alias ? ' <small style="color:var(--t3);font-size:14px">«' + esc(p.alias) + '»</small>' : '') + '</h2><div class="tags">' +
+      badge(p.role, ROLE_CLS[p.role]) + badge(p.status, STATUS_CLS[p.status]) + badge('خطورة ' + p.danger, DANGER_CLS[p.danger]) + (w ? '<span class="badge b-bad"><i class="fas fa-circle-exclamation"></i> مبحوث عنه</span>' : '') + '<span class="badge b-slate mono">' + esc(p.fileNo || '') + '</span></div></div></div>' +
+      '<div class="sec"><h4><i class="fas fa-id-card"></i> الهوية</h4><div class="kv">' + kv('الاسم', p.firstName) + kv('اللقب', p.lastName) + kv('اسم الأب', p.fatherName) + kv('اسم الأم', p.motherName) + kv('الجنس', p.gender) + kv('تاريخ الولادة', p.birthDate ? fmtDate(p.birthDate) : '') + kv('مكان الولادة', p.birthPlace) + kv('الجنسية', p.nationality) + kv('بطاقة التعريف', p.cin) + kv('جواز السفر', p.passportNo) + kv('المهنة', p.profession) + '</div></div>' +
+      '<div class="sec"><h4><i class="fas fa-phone"></i> الاتصال</h4><div class="kv">' + kv('الهاتف', (p.phones || []).join(' · ')) + kv('العنوان', p.address) + kv('حسابات التواصل', p.accounts, true) + '</div></div>' +
+      '<div class="sec"><h4><i class="fas fa-user-secret"></i> الدور والشبكة</h4><div class="kv">' + kv('الدور', p.role) + kv('الشبكة', p.networkName) + kv('الإقليم', regShort(p.region)) + kv('المنطقة', p.zone) + kv('نقطة الانطلاق', p.departurePoint) + kv('الوسائل المستعملة', p.vehiclesUsed) + kv('تفاصيل الدور', p.roleDetail, true) + '</div></div>' +
+      '<div class="sec"><h4><i class="fas fa-scale-balanced"></i> الوضعية القضائية</h4><div class="kv">' + kv('رقم القضية', p.caseNumber) + kv('المحكمة / النيابة', p.court) + kv('تاريخ الإيقاف', p.arrestDate ? fmtDate(p.arrestDate) : '') + kv('مبحوث عنه', w ? 'نعم' : 'لا') + '</div></div>' +
+      '<div class="sec"><h4><i class="fas fa-ship"></i> العمليات المرتبطة (' + po.length + ')</h4>' + (po.length ? '<table class="mini"><thead><tr><th>رقم العملية</th><th>التاريخ</th><th>المنطقة</th><th>الجملي</th><th>النتيجة</th></tr></thead><tbody>' + po.map(function (o) { return '<tr><td><b class="mono">' + esc(o.opNo) + '</b></td><td>' + fmtDate(o.date) + '</td><td>' + esc(o.zone || o.region || '—') + '</td><td>' + fmtN(o.migrantsTotal) + '</td><td>' + esc(o.outcome) + '</td></tr>'; }).join('') + '</tbody></table>' : '<div class="empty" style="padding:14px">لا توجد عمليات مرتبطة</div>') + '</div>' +
+      ((links || back) ? '<div class="sec"><h4><i class="fas fa-diagram-project"></i> الروابط</h4>' + (links ? '<div style="font-size:12px;font-weight:800;color:var(--t3);margin-bottom:6px">مرتبط بـ</div><div class="sel-chips">' + links + '</div>' : '') + (back ? '<div style="font-size:12px;font-weight:800;color:var(--t3);margin:10px 0 6px">مذكور عند</div><div class="sel-chips">' + back + '</div>' : '') + '</div>' : '') +
+      '<div class="sec"><h4><i class="fas fa-circle-info"></i> المصدر والملاحظات</h4><div class="kv">' + kv('مصدر المعلومة', p.sourceInfo) + kv('الموثوقية', p.reliability) + kv('أُنشئ بواسطة', (p.createdByName || '') + (p.createdAt ? ' — ' + fmtDate(p.createdAt) : '')) + kv('آخر تعديل', p.editedAt ? ((p.editedByName || '') + ' — ' + fmtDate(p.editedAt)) : '') + kv('ملاحظات', p.notes, true) + '</div></div>';
+    $('#cardFoot').innerHTML = '<button class="btn btn-gold" data-pprint="' + p._id + '"><i class="fas fa-print"></i> طباعة البطاقة</button>' + (meta.canWrite ? '<button class="btn btn-line" data-pedit="' + p._id + '"><i class="fas fa-pen"></i> تعديل</button>' : '') + '<button class="btn btn-line" data-close="cardModal">إغلاق</button>';
+    openModal('cardModal');
+  }
 
-                let idCardsHtml = '';
-                if (m.idCardFrontUrl || m.idCardBackUrl) {
-                    idCardsHtml = `
-                        <div class="id-cards">
-                            <h4 style="color:var(--primary-dark); margin-bottom:10px;">📄 صور بطاقة التعريف</h4>
-                            <div class="id-cards-images">
-                                ${m.idCardFrontUrl ? `<div class="card-img"><img src="${m.idCardFrontUrl}" alt="أمامي"><button class="delete-img-btn" onclick="deleteImage('${m._id}', 'front')"><i class="fas fa-trash"></i></button></div>` : ''}
-                                ${m.idCardBackUrl ? `<div class="card-img"><img src="${m.idCardBackUrl}" alt="خلفي"><button class="delete-img-btn" onclick="deleteImage('${m._id}', 'back')"><i class="fas fa-trash"></i></button></div>` : ''}
-                            </div>
-                        </div>
-                    `;
-                }
+  /* ═══════ نموذج العملية ═══════ */
+  function renderPartChips() {
+    $('#op_chips').innerHTML = formParts.map(function (x, i) { var p = personById(x.personId); return '<span class="sel-chip">' + esc(p ? pName(p) : 'غير متاح') + ' — ' + esc(x.role || '') + '<button type="button" data-rmpart="' + i + '"><i class="fas fa-xmark"></i></button></span>'; }).join('');
+  }
+  function openOp(o) {
+    editingOp = o ? o._id : null; $('#omTitle').textContent = o ? 'تعديل العملية ' + (o.opNo || '') : 'إضافة عملية هجرة';
+    $$('#opModal .fc').forEach(function (el) { el.classList.remove('err'); });
+    o = o || {}; function set(id, v) { $(id).value = v == null ? '' : v; }
+    set('#o_date', isoDay(o.date) || isoDay(new Date())); set('#o_outcome', o.outcome || OUTCOMES[0]); set('#o_unit', o.unit); set('#o_dest', o.destination); set('#o_dep', o.departurePoint);
+    set('#o_craft', o.craftType); set('#o_engines', o.enginesCount || ''); set('#o_total', o.migrantsTotal || ''); set('#o_inter', o.intercepted || ''); set('#o_resc', o.rescued || ''); set('#o_dead', o.deceased || ''); set('#o_miss', o.missing || ''); set('#o_nats', o.nationalities); set('#o_notes', o.notes);
+    oGeo.lock(null); oGeo.set(o.region || '', o.zone || ''); if (!meta.privileged && meta.region) oGeo.lock(meta.region);
+    formParts = (o.participants || []).map(function (x) { return { personId: x.personId, role: x.role || '' }; });
+    $('#op_search').value = ''; fillPersonPicker('#op_person', '#op_search', null); renderPartChips();
+    openModal('opModal');
+  }
+  async function saveOp() {
+    var d = $('#o_date'); if (!d.value) { d.classList.add('err'); toast('تاريخ العملية مطلوب', 'error'); return; } d.classList.remove('err');
+    var g = oGeo.get();
+    var data = { date: d.value, outcome: $('#o_outcome').value, unit: $('#o_unit').value.trim(), destination: $('#o_dest').value.trim(), region: g.region, zone: g.zone, departurePoint: $('#o_dep').value.trim(), craftType: $('#o_craft').value.trim(), enginesCount: $('#o_engines').value, migrantsTotal: $('#o_total').value, intercepted: $('#o_inter').value, rescued: $('#o_resc').value, deceased: $('#o_dead').value, missing: $('#o_miss').value, nationalities: $('#o_nats').value.trim(), notes: $('#o_notes').value.trim(), participants: formParts };
+    var btn = $('#o_save'); btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري الحفظ...';
+    try { var r = editingOp ? await api('PUT', '/operations/' + editingOp, data) : await api('POST', '/operations', data); toast(editingOp ? 'تم تحديث العملية' : 'تم تسجيل العملية ' + (r.opNo || ''), 'success'); closeModal('opModal'); await loadAll(); }
+    catch (e) { toast(e.message, 'error'); } finally { btn.disabled = false; btn.innerHTML = '<i class="fas fa-floppy-disk"></i> حفظ'; }
+  }
 
-                document.getElementById('modalBody').innerHTML = `
-                    <div class="details-grid">
-                        <div class="profile-section">
-                            <img src="${imageUrl}" alt="صورة">
-                            <h3>${m.firstName} ${m.lastName}</h3>
-                            <p><span class="badge ${statusClass}">${m.securityStatus}</span></p>
-                            <p><span class="risk-badge ${riskClass}">خطورة: ${m.riskLevel}</span></p>
-                        </div>
-                        <div class="info-grid">
-                            <div class="info-item"><span class="label">رقم البطاقة</span><span class="value">${m.idCardNumber}</span></div>
-                            <div class="info-item"><span class="label">الجنس</span><span class="value">${m.gender || '-'}</span></div>
-                            <div class="info-item"><span class="label">تاريخ الميلاد</span><span class="value">${formatDate(m.birthDate)}</span></div>
-                            <div class="info-item"><span class="label">العمر</span><span class="value">${m.age ? m.age + ' سنة' : '-'}</span></div>
-                            <div class="info-item"><span class="label">الهاتف</span><span class="value">${m.phone || '-'}</span></div>
-                            <div class="info-item"><span class="label">هاتف بديل</span><span class="value">${m.altPhone || '-'}</span></div>
-                            <div class="info-item"><span class="label">الإقليم</span><span class="value">${m.region}</span></div>
-                            <div class="info-item"><span class="label">المنطقة</span><span class="value">${m.district}</span></div>
-                            <div class="info-item" style="grid-column: 1/-1;"><span class="label">العنوان الكامل</span><span class="value">${m.address}</span></div>
-                            
-                            <div class="section-title">🔗 معلومات استخباراتية</div>
-                            <div class="info-item" style="grid-column: 1/-1;"><span class="label">الشبكات المرتبطة</span><span class="value" style="color:#dc2626;">${m.linkedNetworks || 'لا يوجد'}</span></div>
-                            <div class="info-item" style="grid-column: 1/-1;"><span class="label">المركبة / القارب</span><span class="value">${m.vehicleInfo || 'لا يوجد'}</span></div>
-                            
-                            ${m.notes ? `<div class="security-notes"><h4 style="font-size:13px;color:#92400e;margin-bottom:5px;">📝 ملاحظات أمنية</h4><p style="font-size:13px;color:#78350f;">${m.notes}</p></div>` : ''}
-                            
-                            ${idCardsHtml}
-                        </div>
-                    </div>
-                `;
-                document.getElementById('detailsModal').classList.add('active');
-            } catch (err) { alert('خطأ: ' + err.message); }
-        }
+  /* ═══════ التصدير ═══════ */
+  function csv(name, head, rows) {
+    var out = [head.join(',')].concat(rows.map(function (r) { return r.map(function (v) { var s = v == null ? '' : String(v); return /[,"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(','); }));
+    var blob = new Blob(['﻿' + out.join('\r\n')], { type: 'text/csv;charset=utf-8;' }), a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name + '_' + isoDay(new Date()) + '.csv'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 200);
+  }
 
-        // ============ حذف صورة ============
-        async function deleteImage(id, type) {
-            if (!confirm('هل تريد حذف هذه الصورة؟')) return;
-            try {
-                const res = await fetch(`/api/migrants/${id}/image/${type}`, {
-                    method: 'DELETE',
-                    headers: getAuthHeaders(),
-                    credentials: 'include'
-                });
-                if (res.ok) {
-                    alert('✅ تم حذف الصورة');
-                    document.getElementById('detailsModal').classList.remove('active');
-                    showDetails(id); // إعادة فتح النافذة بعد التحديث
-                    fetchMigrants();
-                }
-            } catch (e) { alert('❌ خطأ'); }
-        }
+  /* ═══════ الطباعة (عبر print.html) ═══════ */
+  function svgBars(items, color) {
+    var top = items.slice(0, 8); if (!top.length) return '';
+    var W = 520, rowH = 24, H = top.length * rowH + 14, labW = 150, mx = Math.max.apply(null, top.map(function (i) { return i.value; })) || 1, barMax = W - labW - 50;
+    var s = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '" width="100%" direction="ltr" style="display:block;font-family:Cairo,Tahoma,sans-serif">';
+    top.forEach(function (it, i) {
+      var y = 8 + i * rowH, w = Math.max(3, Math.round(it.value / mx * barMax));
+      s += '<text x="' + (W - 4) + '" y="' + (y + 12) + '" text-anchor="end" font-size="11" font-weight="700" fill="#1e293b">' + esc(it.label.slice(0, 26)) + '</text>';
+      s += '<rect x="' + (W - labW - w) + '" y="' + y + '" width="' + w + '" height="15" rx="4" fill="' + (color || '#c9a227') + '"/>';
+      s += '<text x="' + (W - labW - w - 5) + '" y="' + (y + 12) + '" text-anchor="end" font-size="11" font-weight="900" fill="#0f2744">' + it.value + '</text>';
+    });
+    return s + '</svg>';
+  }
+  function sendPrint(d) {
+    d.classification = 'وثيقة سرية — للاستعمال الرسمي حصراً'; d.showSection = true;
+    d.sectionTitle = String(d.sectionTitle || '').replace(/^وثيقة سرية — للاستعمال الرسمي\s+·\s+/, '');
+    try { localStorage.setItem('print_data', JSON.stringify(d)); } catch (e) { toast('تعذّر تجهيز الطباعة', 'error'); return; }
+    window.open('/print.html?type=guidance&key=print_data', '_blank');
+  }
+  function printPersons() {
+    var list = filteredPersons(); if (!list.length) { toast('لا توجد سجلات للطباعة', 'error'); return; }
+    var f = []; if ($('#fRole').value) f.push($('#fRole').value); if ($('#fStatus').value) f.push($('#fStatus').value); if ($('#fDanger').value) f.push('خطورة ' + $('#fDanger').value); if ($('#fReg').value) f.push(regShort($('#fReg').value)); if ($('#fZone').value) f.push($('#fZone').value); if ($('#fWanted').checked) f.push('مبحوث عنهم');
+    var cnt = function (fn) { return list.filter(fn).length; };
+    sendPrint({
+      type: 'guidance', title: 'سجل المنظِّمين والوسطاء', subtitle: 'Maritime Guidance — Organizers & Intermediaries',
+      sectionTitle: 'وثيقة سرية — للاستعمال الرسمي  ·  ' + (f.length ? f.join(' · ') : 'كل السجلات') + '  ·  العدد: ' + list.length,
+      stats: [{ value: list.length, label: '👥 عدد الأشخاص' }, { value: cnt(function (p) { return p.role === 'منظّم'; }), label: '🕴️ منظِّمون' }, { value: cnt(function (p) { return p.role === 'وسيط'; }), label: '🤝 وسطاء' }, { value: cnt(function (p) { return p.wanted || p.status === 'مبحوث عنه'; }), label: '🚨 مبحوث عنهم' }, { value: cnt(function (p) { return p.danger === 'مرتفع'; }), label: '⚠️ خطورة مرتفعة' }],
+      tables: [{
+        title: '١) قائمة المنظِّمين والوسطاء', widths: ['8mm', '', '24mm', '', '', '', '', '', ''],
+        columns: ['#', 'الاسم واللقب (الكنية)', 'رقم الملف', 'الدور', 'الشبكة', 'الإقليم / المنطقة', 'الحالة', 'الخطورة', 'الهاتف'],
+        rows: list.map(function (p, i) {
+          var danger = p.danger === 'مرتفع' ? { type: 'badge', text: p.danger, variant: 'danger' } : (p.danger === 'متوسط' ? { type: 'badge', text: p.danger, variant: 'warning' } : { type: 'badge', text: p.danger || '—', variant: 'success' });
+          return [i + 1, { text: pName(p) + (p.alias ? ' («' + p.alias + '»)' : ''), align: 'right', bold: true }, p.fileNo || '—', p.role, p.networkName || '—', (regShort(p.region) || '—') + (p.zone ? ' / ' + p.zone : ''), p.status, danger, (p.phones || [])[0] || '—'];
+        })
+      }],
+      charts: [{ title: 'التوزيع حسب الدور', svg: svgBars(countBy(list, function (p) { return p.role; }), '#c9a227') }, { title: 'التوزيع حسب الإقليم', svg: svgBars(countBy(list, function (p) { return p.region ? regShort(p.region) : 'غير محدد'; }), '#1e3a5f') }].filter(function (c) { return c.svg; })
+    });
+  }
+  function printCard(id) {
+    var p = personById(id); if (!p) return; var po = personOps(p), w = p.wanted || p.status === 'مبحوث عنه';
+    var pair = function (a, b, c, d) { return [{ text: a, bold: true, color: '#475569' }, { text: b || '—', align: 'right' }, { text: c, bold: true, color: '#475569' }, { text: d || '—', align: 'right' }]; };
+    var tb = [
+      { title: '١) الهوية', widths: ['24mm', '', '24mm', ''], columns: ['البيان', 'القيمة', 'البيان', 'القيمة'], rows: [pair('الاسم', p.firstName, 'اللقب', p.lastName), pair('الكنية', p.alias, 'الجنس', p.gender), pair('اسم الأب', p.fatherName, 'اسم الأم', p.motherName), pair('تاريخ الولادة', p.birthDate ? fmtDate(p.birthDate) : '', 'مكان الولادة', p.birthPlace), pair('بطاقة التعريف', p.cin, 'جواز السفر', p.passportNo), pair('الجنسية', p.nationality, 'المهنة', p.profession)] },
+      { title: '٢) الاتصال والإقامة', widths: ['24mm', '', '24mm', ''], columns: ['البيان', 'القيمة', 'البيان', 'القيمة'], rows: [pair('الهاتف', (p.phones || []).join(' · '), 'العنوان', p.address), pair('حسابات التواصل', p.accounts, 'الوسائل المستعملة', p.vehiclesUsed)] },
+      { title: '٣) الدور والشبكة والتمركز', widths: ['24mm', '', '24mm', ''], columns: ['البيان', 'القيمة', 'البيان', 'القيمة'], rows: [pair('الدور', p.role, 'الشبكة', p.networkName), pair('الإقليم', regShort(p.region), 'المنطقة', p.zone), pair('نقطة الانطلاق', p.departurePoint, 'مستوى الخطورة', p.danger), [{ text: 'تفاصيل الدور', bold: true, color: '#475569' }, { text: p.roleDetail || '—', align: 'right', small: true }, { text: 'الحالة', bold: true, color: '#475569' }, { text: p.status, align: 'right' }]] },
+      { title: '٤) الوضعية القضائية', widths: ['24mm', '', '24mm', ''], columns: ['البيان', 'القيمة', 'البيان', 'القيمة'], rows: [pair('رقم القضية', p.caseNumber, 'المحكمة / النيابة', p.court), pair('تاريخ الإيقاف', p.arrestDate ? fmtDate(p.arrestDate) : '', 'مبحوث عنه', w ? 'نعم' : 'لا')] }
+    ];
+    tb.push({ title: '٥) العمليات المرتبطة (' + po.length + ')', columns: ['رقم العملية', 'التاريخ', 'الإقليم / المنطقة', 'نقطة الانطلاق', 'الجملي', 'وفيات / مفقودون', 'النتيجة'], rows: po.length ? po.map(function (o) { return [o.opNo, fmtDate(o.date), (regShort(o.region) || '—') + (o.zone ? ' / ' + o.zone : ''), o.departurePoint || '—', fmtN(o.migrantsTotal), fmtN(o.deceased) + ' / ' + fmtN(o.missing), o.outcome]; }) : [['لا توجد عمليات مرتبطة', '', '', '', '', '', '']] });
+    var lk = (p.links || []).map(function (l) { var q = personById(l.personId); return q ? [pName(q), q.fileNo || '—', q.role, l.relation || '—'] : null; }).filter(Boolean);
+    if (lk.length) tb.push({ title: '٦) الروابط', columns: ['الاسم', 'رقم الملف', 'الدور', 'طبيعة الصلة'], rows: lk });
+    tb.push({ title: (lk.length ? '٧' : '٦') + ') المصدر والملاحظات', widths: ['24mm', '', '24mm', ''], columns: ['البيان', 'القيمة', 'البيان', 'القيمة'], rows: [pair('مصدر المعلومة', p.sourceInfo, 'الموثوقية', p.reliability), [{ text: 'ملاحظات', bold: true, color: '#475569' }, { text: p.notes || '—', align: 'right', small: true }, { text: 'أُنشئ بواسطة', bold: true, color: '#475569' }, { text: (p.createdByName || '—') + (p.createdAt ? ' — ' + fmtDate(p.createdAt) : ''), align: 'right', small: true }]] });
+    sendPrint({
+      type: 'guidance', title: 'بطاقة منظِّم / وسيط — ' + pName(p), subtitle: 'Individual Profile',
+      sectionTitle: 'وثيقة سرية — للاستعمال الرسمي  ·  رقم الملف: ' + (p.fileNo || '—') + '  ·  ' + p.role + (p.networkName ? '  ·  الشبكة: ' + p.networkName : ''),
+      stats: [{ value: p.role, label: '🕴️ الدور' }, { value: p.status, label: '📌 الحالة' }, { value: p.danger, label: '⚠️ مستوى الخطورة' }, { value: po.length, label: '🚢 عدد العمليات' }],
+      tables: tb
+    });
+  }
+  function printOps() {
+    var list = filteredOps(); if (!list.length) { toast('لا توجد عمليات للطباعة', 'error'); return; }
+    var sum = function (k) { return list.reduce(function (s, o) { return s + n0(o[k]); }, 0); };
+    sendPrint({
+      type: 'guidance', title: 'ملفات عمليات الهجرة', subtitle: 'Migration Operations Register',
+      sectionTitle: 'وثيقة سرية — للاستعمال الرسمي  ·  عدد العمليات: ' + list.length,
+      stats: [{ value: list.length, label: '🚢 عمليات' }, { value: fmtN(sum('migrantsTotal')), label: '👥 مجتازون' }, { value: fmtN(sum('intercepted')), label: '🛟 اعتراض' }, { value: fmtN(sum('rescued')), label: '❤️ إنقاذ' }, { value: fmtN(sum('deceased') + sum('missing')), label: '💔 وفيات ومفقودون' }],
+      tables: [{
+        title: '١) سجل العمليات', columns: ['رقم العملية', 'التاريخ', 'الإقليم / المنطقة', 'نقطة الانطلاق', 'الجملي', 'اعتراض', 'إنقاذ', 'وفيات', 'مفقودون', 'النتيجة', 'المتورطون'],
+        rows: list.map(function (o) { return [o.opNo, fmtDate(o.date), (regShort(o.region) || '—') + (o.zone ? ' / ' + o.zone : ''), o.departurePoint || '—', fmtN(o.migrantsTotal), fmtN(o.intercepted), fmtN(o.rescued), fmtN(o.deceased), fmtN(o.missing), o.outcome, { text: partNames(o).map(function (x) { return x.name; }).join('، ') || '—', small: true }]; })
+      }],
+      charts: [{ title: 'العمليات حسب النتيجة', svg: svgBars(countBy(list, function (o) { return o.outcome; }), '#1e3a5f') }, { title: 'العمليات حسب الإقليم', svg: svgBars(countBy(list, function (o) { return o.region ? regShort(o.region) : 'غير محدد'; }), '#c9a227') }].filter(function (c) { return c.svg; })
+    });
+  }
 
-        // ============ إضافة سجل جديد ============
-        document.getElementById('addForm').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const formData = new FormData(e.target);
-            
-            const data = {};
-            for (const [key, value] of formData.entries()) {
-                if (value instanceof File) continue;
-                data[key] = value;
-            }
-            
-            const csrfToken = await getCSRFToken();
-            const headers = getAuthHeaders();
-            if (csrfToken) headers['X-CSRF-Token'] = csrfToken;
+  /* ═══════ الأحداث ═══════ */
+  function bind() {
+    $$('.tab').forEach(function (t) { t.addEventListener('click', function () { $$('.tab').forEach(function (x) { x.classList.toggle('on', x === t); }); $$('.panel').forEach(function (p) { p.classList.toggle('on', p.id === 'panel-' + t.dataset.tab); }); }); });
+    function goTab(n) { var t = document.querySelector('.tab[data-tab="' + n + '"]'); if (t) t.click(); }
+    $('#addPersonBtn').addEventListener('click', function () { if (!meta.canWrite) return toast('ليس لديك صلاحية التسجيل', 'error'); openPerson(null); });
+    $('#addOpBtn').addEventListener('click', function () { if (!meta.canWrite) return toast('ليس لديك صلاحية التسجيل', 'error'); openOp(null); });
+    $('#p_save').addEventListener('click', savePerson); $('#o_save').addEventListener('click', saveOp);
+    $('#themeBtn').addEventListener('click', function () { document.body.classList.toggle('dark'); var d = document.body.classList.contains('dark'); try { localStorage.setItem('theme', d ? 'dark' : 'light'); } catch (e) {} this.innerHTML = d ? '<i class="fas fa-sun"></i>' : '<i class="fas fa-moon"></i>'; });
+    ['#fSearch', '#fRole', '#fStatus', '#fDanger', '#fZone', '#fSort', '#fWanted'].forEach(function (id) { $(id).addEventListener(id === '#fSearch' ? 'input' : 'change', function () { pageNo = 1; renderPersons(); }); });
+    $('#fReg').addEventListener('change', function () { $('#fZone').value = ''; fillFilterOptions(); pageNo = 1; renderPersons(); });
+    $('#fReset').addEventListener('click', function () { ['#fSearch', '#fRole', '#fStatus', '#fDanger', '#fReg', '#fZone'].forEach(function (id) { $(id).value = ''; }); $('#fWanted').checked = false; $('#fSort').value = 'new'; fillFilterOptions(); pageNo = 1; renderPersons(); });
+    ['#oSearch', '#oReg', '#oOutcome', '#oFrom', '#oTo'].forEach(function (id) { $(id).addEventListener(id === '#oSearch' ? 'input' : 'change', renderOps); });
+    $('#oReset').addEventListener('click', function () { ['#oSearch', '#oReg', '#oOutcome', '#oFrom', '#oTo'].forEach(function (id) { $(id).value = ''; }); renderOps(); });
+    $('#pPrint').addEventListener('click', printPersons); $('#oPrint').addEventListener('click', printOps);
+    $('#pCsv').addEventListener('click', function () { var l = filteredPersons(); if (!l.length) return toast('لا توجد بيانات للتصدير', 'error'); csv('guidance_persons', ['رقم الملف', 'الاسم', 'اللقب', 'الكنية', 'اسم الأب', 'تاريخ الولادة', 'البطاقة', 'الدور', 'الشبكة', 'الإقليم', 'المنطقة', 'نقطة الانطلاق', 'الحالة', 'الخطورة', 'مبحوث عنه', 'الهاتف', 'رقم القضية'], l.map(function (p) { return [p.fileNo, p.firstName, p.lastName, p.alias, p.fatherName, p.birthDate ? fmtDate(p.birthDate) : '', p.cin, p.role, p.networkName, p.region, p.zone, p.departurePoint, p.status, p.danger, p.wanted ? 'نعم' : 'لا', (p.phones || []).join(' | '), p.caseNumber]; })); });
+    $('#oCsv').addEventListener('click', function () { var l = filteredOps(); if (!l.length) return toast('لا توجد بيانات للتصدير', 'error'); csv('guidance_operations', ['رقم العملية', 'التاريخ', 'الإقليم', 'المنطقة', 'نقطة الانطلاق', 'المركب', 'الجملي', 'اعتراض', 'إنقاذ', 'وفيات', 'مفقودون', 'النتيجة', 'المتورطون'], l.map(function (o) { return [o.opNo, fmtDate(o.date), o.region, o.zone, o.departurePoint, o.craftType, o.migrantsTotal, o.intercepted, o.rescued, o.deceased, o.missing, o.outcome, partNames(o).map(function (x) { return x.name; }).join(' | ')]; })); });
 
-            try {
-                const res = await fetch('/api/migrants', {
-                    method: 'POST',
-                    headers: headers,
-                    credentials: 'include',
-                    body: JSON.stringify(data)
-                });
-                
-                if (!res.ok) {
-                    const err = await res.json();
-                    throw new Error(err.message || 'فشل الحفظ');
-                }
-                
-                const saved = await res.json();
-                const newId = saved.data._id;
-                
-                // رفع الصور
-                const imageForm = new FormData();
-                if (formData.get('photo')) imageForm.append('photo', formData.get('photo'));
-                if (formData.get('idCardFront')) imageForm.append('idCardFront', formData.get('idCardFront'));
-                if (formData.get('idCardBack')) imageForm.append('idCardBack', formData.get('idCardBack'));
-                
-                if ([...imageForm.keys()].length > 0) {
-                    await fetch(`/api/migrants/${newId}/upload`, {
-                        method: 'POST',
-                        headers: { 'Authorization': headers['Authorization'] },
-                        credentials: 'include',
-                        body: imageForm
-                    });
-                }
-                
-                alert('✅ تم حفظ السجل والصور بنجاح');
-                document.getElementById('addModal').classList.remove('active');
-                e.target.reset();
-                fetchMigrants();
-                fetchStats();
-            } catch (err) {
-                alert('❌ خطأ: ' + err.message);
-            }
-        });
+    $('#lk_search').addEventListener('input', function () { fillPersonPicker('#lk_person', '#lk_search', editingPerson); });
+    $('#lk_add').addEventListener('click', function () { var id = $('#lk_person').value; if (!id) return; if (formLinks.some(function (l) { return l.personId === id; })) return toast('الشخص مرتبط مسبقاً', 'info'); formLinks.push({ personId: id, relation: $('#lk_rel').value.trim() }); $('#lk_rel').value = ''; renderLinkChips(); });
+    $('#op_search').addEventListener('input', function () { fillPersonPicker('#op_person', '#op_search', null); });
+    $('#op_add').addEventListener('click', function () { var id = $('#op_person').value; if (!id) return; if (formParts.some(function (l) { return l.personId === id; })) return toast('الشخص مضاف مسبقاً', 'info'); var p = personById(id); formParts.push({ personId: id, role: $('#op_role').value || (p && p.role) || '' }); renderPartChips(); });
 
-        // ============ تصدير Excel ============
-        document.getElementById('exportExcel').addEventListener('click', () => {
-            window.location.href = '/api/migrants/export/excel';
-        });
+    $('#confirmNo').addEventListener('click', function () { closeModal('confirmBox'); pendingConfirm = null; });
+    $('#confirmYes').addEventListener('click', async function () { var fn = pendingConfirm; closeModal('confirmBox'); pendingConfirm = null; if (fn) await fn(); });
 
-        // ============ استيراد Excel ============
-        document.getElementById('openImport').addEventListener('click', () => {
-            const input = document.createElement('input');
-            input.type = 'file';
-            input.accept = '.xlsx,.xls';
-            input.onchange = async (e) => {
-                const file = e.target.files[0];
-                if (!file) return;
-                const formData = new FormData();
-                formData.append('file', file);
-                
-                document.getElementById('loading').style.display = 'block';
-                document.getElementById('loading').innerHTML = '⏳ جاري استيراد البيانات...';
-                
-                try {
-                    const res = await fetch('/api/migrants/import/excel', {
-                        method: 'POST',
-                        headers: { 'Authorization': getAuthHeaders()['Authorization'] },
-                        credentials: 'include',
-                        body: formData
-                    });
-                    const result = await res.json();
-                    if (res.ok) {
-                        alert(`✅ تم الاستيراد\nتمت الإضافة: ${result.added}\nتم التخطي: ${result.skipped}\nإجمالي: ${result.total}`);
-                        fetchMigrants();
-                        fetchStats();
-                    } else {
-                        alert('❌ ' + result.message);
-                    }
-                } catch (err) { alert('❌ خطأ'); }
-                document.getElementById('loading').style.display = 'none';
-                document.getElementById('loading').innerHTML = '⏳ جاري تحميل البيانات...';
-            };
-            input.click();
-        });
+    document.addEventListener('click', function (e) {
+      var t = e.target.closest('[data-close],[data-open],[data-pedit],[data-pdel],[data-pprint],[data-oedit],[data-odel],[data-page],[data-rmlink],[data-rmpart],[data-net]'); if (!t) return;
+      if (t.dataset.close) return closeModal(t.dataset.close);
+      if (t.dataset.open) { closeModal('cardModal'); return showCard(t.dataset.open); }
+      if (t.dataset.pprint) return printCard(t.dataset.pprint);
+      if (t.dataset.pedit) { closeModal('cardModal'); return openPerson(personById(t.dataset.pedit)); }
+      if (t.dataset.pdel) { var p = personById(t.dataset.pdel); return askConfirm('حذف السجل', 'سيُحذف سجل «' + (p ? pName(p) : '') + '» نهائياً مع كل روابطه ولا يمكن التراجع.', async function () { try { await api('DELETE', '/persons/' + t.dataset.pdel); toast('تم الحذف', 'success'); await loadAll(); } catch (er) { toast(er.message, 'error'); } }); }
+      if (t.dataset.oedit) { var o = ops.filter(function (x) { return x._id === t.dataset.oedit; })[0]; return o && openOp(o); }
+      if (t.dataset.odel) { var o2 = ops.filter(function (x) { return x._id === t.dataset.odel; })[0]; return askConfirm('حذف العملية', 'ستُحذف العملية ' + (o2 ? o2.opNo : '') + ' نهائياً.', async function () { try { await api('DELETE', '/operations/' + t.dataset.odel); toast('تم الحذف', 'success'); await loadAll(); } catch (er) { toast(er.message, 'error'); } }); }
+      if (t.dataset.page) { var n = parseInt(t.dataset.page, 10); if (n >= 1) { pageNo = n; renderPersons(); } return; }
+      if (t.dataset.rmlink) { formLinks.splice(parseInt(t.dataset.rmlink, 10), 1); return renderLinkChips(); }
+      if (t.dataset.rmpart) { formParts.splice(parseInt(t.dataset.rmpart, 10), 1); return renderPartChips(); }
+      if (t.dataset.net) { $('#fSearch').value = t.dataset.net; goTab('persons'); pageNo = 1; renderPersons(); }
+    });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') ['confirmBox', 'cardModal', 'personModal', 'opModal'].forEach(closeModal); });
+    $$('.overlay').forEach(function (ov) { ov.addEventListener('mousedown', function (e) { if (e.target === ov && ov.id !== 'personModal' && ov.id !== 'opModal') closeModal(ov.id); }); });
+  }
 
-        // ============ البحث ============
-        let searchTimeout;
-        document.getElementById('searchInput').addEventListener('input', () => {
-            clearTimeout(searchTimeout);
-            searchTimeout = setTimeout(fetchMigrants, 400);
-        });
-
-        document.getElementById('openAddForm').addEventListener('click', () => document.getElementById('addModal').classList.add('active'));
-        document.getElementById('resetFilters').addEventListener('click', () => {
-            document.getElementById('searchInput').value = '';
-            document.getElementById('regionFilter').value = '';
-            document.getElementById('districtFilter').innerHTML = '<option value="">🏙️ كل المناطق</option>';
-            document.getElementById('roleFilter').value = '';
-            document.getElementById('statusFilter').value = '';
-            document.getElementById('riskFilter').value = '';
-            fetchMigrants();
-        });
-
-        // الوقت الحالي
-        setInterval(() => {
-            document.getElementById('currentTime').textContent = new Date().toLocaleString('ar-EG');
-        }, 1000);
-
-        // تشغيل
-        document.addEventListener('DOMContentLoaded', () => {
-            loadRegions();
-            fetchStats();
-            fetchMigrants();
-        });
-    </script>
+  /* ═══════ الإقلاع ═══════ */
+  async function init() {
+    try { if (localStorage.getItem('theme') === 'dark') { document.body.classList.add('dark'); $('#themeBtn').innerHTML = '<i class="fas fa-sun"></i>'; } } catch (e) {}
+    if (!getToken()) { authFail(); return; }
+    try {
+      var m = await api('GET', '/meta');
+      meta = m;
+      if (m.roles) ROLES = m.roles; if (m.statuses) STATUSES = m.statuses; if (m.dangers) DANGERS = m.dangers; if (m.reliability) RELIAB = m.reliability; if (m.outcomes) OUTCOMES = m.outcomes;
+    } catch (e) {
+      if (e.status === 404) { toast('⚠️ مسارات الإرشاد البحري غير مفعّلة على السيرفر: ارفع routes/guidance.js وسجّله في server.js', 'error'); }
+    }
+    $('#p_role').innerHTML = opts(ROLES); $('#p_danger').innerHTML = opts(DANGERS); $('#p_status').innerHTML = opts(STATUSES); $('#p_reliab').innerHTML = opts(RELIAB, '—');
+    $('#o_outcome').innerHTML = opts(OUTCOMES); $('#op_role').innerHTML = opts(ROLES);
+    pGeo = geo('p'); oGeo = geo('o');
+    if (!meta.canWrite) { $('#addPersonBtn').style.display = 'none'; $('#addOpBtn').style.display = 'none'; }
+    bind();
+    await loadAll();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
+</script>
 </body>
 </html>
