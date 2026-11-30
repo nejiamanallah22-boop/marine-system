@@ -1,18 +1,16 @@
-
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>اللوحة الأمنية - الإرشاد البحري</title>
+    <title>الإرشاد البحري - السجل الأمني</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
         :root { --primary-dark: #0f172a; --accent-red: #dc2626; --accent-blue: #2563eb; --bg-light: #f1f5f9; --card-bg: #ffffff; --text-main: #1e293b; --text-muted: #64748b; --border-color: #e2e8f0; }
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body { font-family: 'Segoe UI', Tahoma, sans-serif; background: var(--bg-light); color: var(--text-main); }
-        
         .security-header { background: var(--primary-dark); color: white; padding: 15px 30px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 4px 12px rgba(0,0,0,0.2); border-bottom: 4px solid var(--accent-red); }
         .security-header h1 { font-size: 20px; letter-spacing: 1px; }
-        
         .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 15px; padding: 20px 30px; max-width: 1600px; margin: 0 auto; }
         .kpi-card { background: var(--card-bg); padding: 20px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); border-right: 5px solid var(--accent-blue); position: relative; overflow: hidden; }
         .kpi-card.danger { border-right-color: var(--accent-red); }
@@ -22,22 +20,22 @@
         .kpi-card .kpi-value { font-size: 32px; font-weight: 800; margin-top: 5px; color: var(--primary-dark); }
         .kpi-card.danger .kpi-value { color: var(--accent-red); }
         .kpi-card .kpi-icon { position: absolute; top: 15px; left: 15px; font-size: 28px; opacity: 0.2; }
-        
         .main-container { max-width: 1600px; margin: 0 auto; padding: 0 30px 30px 30px; }
-        
         .toolbar { background: var(--card-bg); padding: 15px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; gap: 15px; flex-wrap: wrap; }
         .toolbar .filters { display: flex; gap: 10px; flex-wrap: wrap; flex: 1; }
         .toolbar select, .toolbar input { padding: 8px 12px; border: 1px solid var(--border-color); border-radius: 6px; font-size: 13px; outline: none; background: #fff; }
         .toolbar select:focus, .toolbar input:focus { border-color: var(--accent-blue); box-shadow: 0 0 0 3px rgba(37,99,235,0.15); }
-        
-        .btn { padding: 9px 16px; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 13px; transition: all 0.2s; }
+        .btn { padding: 9px 16px; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 13px; transition: all 0.2s; display: inline-flex; align-items: center; gap: 6px; }
         .btn-primary { background: var(--accent-blue); color: white; }
         .btn-primary:hover { background: #1d4ed8; }
         .btn-danger { background: var(--accent-red); color: white; }
         .btn-danger:hover { background: #b91c1c; }
+        .btn-success { background: #16a34a; color: white; }
+        .btn-success:hover { background: #15803d; }
+        .btn-warning { background: #f59e0b; color: white; }
+        .btn-warning:hover { background: #d97706; }
         .btn-outline { background: white; color: var(--primary-dark); border: 1px solid var(--border-color); }
         .btn-outline:hover { background: #f8fafc; }
-        
         .table-wrapper { background: var(--card-bg); border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); overflow: hidden; }
         .table-responsive { overflow-x: auto; }
         table { width: 100%; border-collapse: collapse; min-width: 1200px; }
@@ -46,7 +44,6 @@
         tbody tr { transition: background 0.15s; cursor: pointer; }
         tbody tr:hover { background: #f1f5f9; }
         .avatar { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; border: 2px solid var(--border-color); }
-        
         .badge { padding: 5px 10px; border-radius: 6px; font-size: 11px; font-weight: 700; display: inline-block; }
         .badge-موثوق { background: #dcfce7; color: #166534; }
         .badge-تحت-المراقبة { background: #fef3c7; color: #92400e; }
@@ -54,14 +51,12 @@
         .badge-مفتش-عنده { background: #e5e7eb; color: #374151; }
         .badge-مطلوب-أمنياً { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
         .badge-محبوس { background: #111827; color: white; }
-        
         .risk-badge { padding: 4px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; }
         .risk-منخفض { background: #dcfce7; color: #166534; }
         .risk-متوسط { background: #fef3c7; color: #92400e; }
         .risk-عالي { background: #fed7aa; color: #9a3412; }
         .risk-حرج { background: #fee2e2; color: #991b1b; animation: pulse 2s infinite; }
         @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
-        
         .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.85); z-index: 1000; justify-content: center; align-items: center; padding: 20px; overflow-y: auto; backdrop-filter: blur(4px); }
         .modal-overlay.active { display: flex; }
         .modal-content { background: white; border-radius: 12px; width: 100%; max-width: 950px; max-height: 92vh; overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,0.5); animation: slideUp 0.3s ease; }
@@ -69,7 +64,6 @@
         .modal-header { background: var(--primary-dark); color: white; padding: 18px 25px; display: flex; justify-content: space-between; align-items: center; border-bottom: 4px solid var(--accent-red); position: sticky; top: 0; z-index: 10; }
         .modal-header h2 { font-size: 17px; }
         .modal-close { background: none; border: none; color: white; font-size: 26px; cursor: pointer; }
-        
         .details-grid { display: grid; grid-template-columns: 1fr 2fr; gap: 25px; padding: 25px; }
         .profile-section { text-align: center; }
         .profile-section img { width: 150px; height: 150px; border-radius: 50%; object-fit: cover; border: 4px solid var(--primary-dark); }
@@ -80,7 +74,12 @@
         .info-item .value { font-size: 14px; font-weight: 700; color: var(--text-main); word-break: break-word; }
         .section-title { grid-column: 1 / -1; font-size: 15px; color: var(--primary-dark); border-bottom: 2px solid var(--accent-red); padding-bottom: 8px; margin-top: 15px; margin-bottom: 5px; display: flex; align-items: center; gap: 8px; }
         .security-notes { grid-column: 1 / -1; background: #fffbeb; border-right: 4px solid #f59e0b; padding: 15px; border-radius: 6px; }
-        
+        .id-cards { grid-column: 1 / -1; margin-top: 15px; }
+        .id-cards-images { display: flex; gap: 15px; flex-wrap: wrap; margin-top: 10px; }
+        .id-cards-images .card-img { position: relative; width: calc(50% - 8px); }
+        .id-cards-images img { width: 100%; border-radius: 8px; border: 2px solid var(--border-color); }
+        .delete-img-btn { position: absolute; top: 5px; left: 5px; background: var(--accent-red); color: white; border: none; border-radius: 50%; width: 30px; height: 30px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+        .delete-img-btn:hover { background: #b91c1c; }
         .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; padding: 25px; }
         .form-group { display: flex; flex-direction: column; }
         .form-group.full { grid-column: 1 / -1; }
@@ -88,14 +87,13 @@
         .form-group input, .form-group select, .form-group textarea { padding: 10px; border: 1px solid var(--border-color); border-radius: 6px; font-size: 13px; outline: none; font-family: inherit; }
         .form-group input:focus, .form-group select:focus, .form-group textarea:focus { border-color: var(--accent-blue); box-shadow: 0 0 0 3px rgba(37,99,235,0.15); }
         .form-actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 10px; padding-top: 10px; border-top: 1px solid var(--border-color); }
-        
-        @media (max-width: 768px) { .details-grid, .form-grid { grid-template-columns: 1fr; } .info-grid { grid-template-columns: 1fr; } }
+        @media (max-width: 768px) { .details-grid, .form-grid { grid-template-columns: 1fr; } .info-grid { grid-template-columns: 1fr; } .id-cards-images .card-img { width: 100%; } }
     </style>
 </head>
 <body>
 
     <header class="security-header">
-        <h1>🛡️ اللوحة الأمنية — شبكات الهجرة غير النظامية</h1>
+        <h1><i class="fas fa-user-secret"></i> الإرشاد البحري — السجل الأمني</h1>
         <div style="font-size: 13px;">🕒 <span id="currentTime"></span></div>
     </header>
 
@@ -104,342 +102,4 @@
         <div class="kpi-card danger"><span class="kpi-icon">🚨</span><div class="kpi-label">مطلوب أمنياً</div><div class="kpi-value" id="kpiWanted">0</div></div>
         <div class="kpi-card warning"><span class="kpi-icon">👁️</span><div class="kpi-label">تحت المراقبة</div><div class="kpi-value" id="kpiWatch">0</div></div>
         <div class="kpi-card dark"><span class="kpi-icon">🔒</span><div class="kpi-label">محبوس</div><div class="kpi-value" id="kpiDetained">0</div></div>
-        <div class="kpi-card danger"><span class="kpi-icon">⚠️</span><div class="kpi-label">خطورة عالية/حرجة</div><div class="kpi-value" id="kpiHighRisk">0</div></div>
-    </section>
-
-    <main class="main-container">
-        <div class="toolbar">
-            <div class="filters">
-                <input type="text" id="searchInput" placeholder="🔍 بحث بالاسم، البطاقة، الهاتف..." style="min-width: 220px;">
-                <select id="regionFilter"><option value="">📍 كل الأقاليم</option></select>
-                <select id="districtFilter"><option value="">🏙️ كل المناطق</option></select>
-                <select id="roleFilter">
-                    <option value="">👤 كل الأدوار</option>
-                    <option value="منظم شبكة">منظم شبكة</option>
-                    <option value="وسيط">وسيط</option>
-                    <option value="ممول">ممول</option>
-                    <option value="مزور وثائق">مزور وثائق</option>
-                </select>
-                <select id="statusFilter">
-                    <option value="">⚖️ كل الحالات</option>
-                    <option value="موثوق">موثوق</option>
-                    <option value="تحت المراقبة">تحت المراقبة</option>
-                    <option value="حالة سراح">حالة سراح</option>
-                    <option value="مفتش عنده">مفتش عنده</option>
-                    <option value="مطلوب أمنياً">مطلوب أمنياً</option>
-                    <option value="محبوس">محبوس</option>
-                </select>
-                <select id="riskFilter">
-                    <option value="">⚠️ كل المستويات</option>
-                    <option value="منخفض">منخفض</option>
-                    <option value="متوسط">متوسط</option>
-                    <option value="عالي">عالي</option>
-                    <option value="حرج">حرج</option>
-                </select>
-            </div>
-            <div style="display:flex; gap:8px;">
-                <button class="btn btn-outline" id="resetFilters">🔄 مسح</button>
-                <button class="btn btn-danger" onclick="window.print()">🖨️ طباعة</button>
-                <button class="btn btn-primary" id="openAddForm">➕ إضافة سجل</button>
-            </div>
-        </div>
-
-        <div class="table-wrapper">
-            <div id="loading" style="text-align:center; padding:30px; color:var(--text-muted);">⏳ جاري تحميل البيانات...</div>
-            <div class="table-responsive">
-                <table id="migrantsTable" style="display:none;">
-                    <thead>
-                        <tr>
-                            <th>#</th><th>الصورة</th><th>الاسم الكامل</th><th>رقم البطاقة</th>
-                            <th>الدور</th><th>الهاتف</th><th>الإقليم</th><th>المنطقة</th>
-                            <th>الشبكات</th><th>الوضع</th><th>الخطورة</th><th>الإجراء</th>
-                        </tr>
-                    </thead>
-                    <tbody id="tableBody"></tbody>
-                </table>
-            </div>
-        </div>
-    </main>
-
-    <!-- نافذة التفاصيل -->
-    <div class="modal-overlay" id="detailsModal">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h2>📁 الملف الأمني الكامل</h2>
-                <button class="modal-close" onclick="document.getElementById('detailsModal').classList.remove('active')">×</button>
-            </div>
-            <div class="modal-body" id="modalBody"></div>
-        </div>
-    </div>
-
-    <!-- نافذة الإضافة -->
-    <div class="modal-overlay" id="addModal">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h2>➕ إضافة سجل أمني جديد</h2>
-                <button class="modal-close" onclick="document.getElementById('addModal').classList.remove('active')">×</button>
-            </div>
-            <form id="addForm" class="form-grid">
-                <div class="form-group"><label>الاسم *</label><input type="text" name="firstName" required></div>
-                <div class="form-group"><label>اللقب *</label><input type="text" name="lastName" required></div>
-                <div class="form-group"><label>رقم البطاقة *</label><input type="text" name="idCardNumber" required maxlength="20"></div>
-                <div class="form-group"><label>الجنس</label>
-                    <select name="gender"><option value="">--</option><option value="ذكر">ذكر</option><option value="أنثى">أنثى</option></select>
-                </div>
-                <div class="form-group"><label>تاريخ الميلاد</label><input type="date" name="birthDate"></div>
-                <div class="form-group"><label>الهاتف *</label><input type="text" name="phone" required></div>
-                <div class="form-group"><label>هاتف بديل</label><input type="text" name="altPhone"></div>
-                <div class="form-group"><label>العنوان *</label><input type="text" name="address" required></div>
-                <div class="form-group"><label>الإقليم *</label><select name="region" id="formRegion" required><option value="">--</option></select></div>
-                <div class="form-group"><label>المنطقة *</label><select name="district" id="formDistrict" required><option value="">--</option></select></div>
-                <div class="form-group"><label>الدور *</label>
-                    <select name="role" required>
-                        <option value="">--</option><option value="منظم شبكة">منظم شبكة</option>
-                        <option value="وسيط">وسيط</option><option value="ممول">ممول</option>
-                        <option value="مزور وثائق">مزور وثائق</option><option value="أخرى">أخرى</option>
-                    </select>
-                </div>
-                <div class="form-group"><label>الوضع الأمني *</label>
-                    <select name="securityStatus" required>
-                        <option value="تحت المراقبة">تحت المراقبة</option><option value="موثوق">موثوق</option>
-                        <option value="حالة سراح">حالة سراح</option><option value="مفتش عنده">مفتش عنده</option>
-                        <option value="مطلوب أمنياً">مطلوب أمنياً</option><option value="محبوس">محبوس</option>
-                    </select>
-                </div>
-                <div class="form-group"><label>مستوى الخطورة *</label>
-                    <select name="riskLevel" required>
-                        <option value="متوسط">متوسط</option><option value="منخفض">منخفض</option>
-                        <option value="عالي">عالي</option><option value="حرج">حرج</option>
-                    </select>
-                </div>
-                <div class="form-group"><label>الشبكات المرتبطة</label><input type="text" name="linkedNetworks"></div>
-                <div class="form-group"><label>معلومات المركبة / القارب</label><input type="text" name="vehicleInfo"></div>
-                <div class="form-group full"><label>ملاحظات أمنية</label><textarea name="notes" rows="3"></textarea></div>
-                <div class="form-actions">
-                    <button type="button" class="btn btn-outline" onclick="document.getElementById('addModal').classList.remove('active')">إلغاء</button>
-                    <button type="submit" class="btn btn-primary">💾 حفظ السجل</button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <script>
-        let geoDataFromDB = {};
-
-        function formatDate(d) {
-            return d ? new Date(d).toLocaleDateString('ar-EG', { year: 'numeric', month: '2-digit', day: '2-digit' }) : '-';
-        }
-
-        // جلب الأقاليم من الخادم
-        async function loadRegions() {
-            try {
-                const res = await fetch('/api/regions');
-                const regions = await res.json();
-                regions.forEach(r => { geoDataFromDB[r.name] = r.districts; });
-                populateFilters();
-            } catch (err) { console.error("خطأ في جلب الأقاليم:", err); }
-        }
-
-        function populateFilters() {
-            const regionSelect = document.getElementById('regionFilter');
-            const formRegion = document.getElementById('formRegion');
-
-            for (const r in geoDataFromDB) {
-                regionSelect.innerHTML += `<option value="${r}">${r}</option>`;
-                formRegion.innerHTML += `<option value="${r}">${r}</option>`;
-            }
-
-            regionSelect.addEventListener('change', (e) => {
-                const dSelect = document.getElementById('districtFilter');
-                dSelect.innerHTML = '<option value="">🏙️ كل المناطق</option>';
-                if (e.target.value && geoDataFromDB[e.target.value]) {
-                    geoDataFromDB[e.target.value].forEach(d => dSelect.innerHTML += `<option value="${d}">${d}</option>`);
-                }
-                fetchMigrants();
-            });
-
-            formRegion.addEventListener('change', (e) => {
-                const dSelect = document.getElementById('formDistrict');
-                dSelect.innerHTML = '<option value="">--</option>';
-                if (e.target.value && geoDataFromDB[e.target.value]) {
-                    geoDataFromDB[e.target.value].forEach(d => dSelect.innerHTML += `<option value="${d}">${d}</option>`);
-                }
-            });
-
-            ['districtFilter','roleFilter','statusFilter','riskFilter'].forEach(id => {
-                document.getElementById(id).addEventListener('change', fetchMigrants);
-            });
-        }
-
-        async function fetchStats() {
-            try {
-                const res = await fetch('/api/migrants/stats');
-                const s = await res.json();
-                document.getElementById('kpiTotal').textContent = s.total;
-                document.getElementById('kpiWanted').textContent = s.wanted;
-                document.getElementById('kpiWatch').textContent = s.underWatch;
-                document.getElementById('kpiDetained').textContent = s.detained;
-                document.getElementById('kpiHighRisk').textContent = s.highRisk;
-            } catch (err) { console.error(err); }
-        }
-
-        async function fetchMigrants() {
-            const params = new URLSearchParams();
-            const region = document.getElementById('regionFilter').value;
-            const district = document.getElementById('districtFilter').value;
-            const role = document.getElementById('roleFilter').value;
-            const status = document.getElementById('statusFilter').value;
-            const risk = document.getElementById('riskFilter').value;
-            const search = document.getElementById('searchInput').value.trim();
-
-            if (region) params.append('region', region);
-            if (district) params.append('district', district);
-            if (role) params.append('role', role);
-            if (status) params.append('status', status);
-            if (risk) params.append('risk', risk);
-            if (search) params.append('search', search);
-
-            document.getElementById('loading').style.display = 'block';
-            document.getElementById('migrantsTable').style.display = 'none';
-
-            try {
-                const res = await fetch('/api/migrants?' + params.toString());
-                const data = await res.json();
-
-                document.getElementById('loading').style.display = 'none';
-                document.getElementById('migrantsTable').style.display = 'table';
-
-                const tbody = document.getElementById('tableBody');
-                tbody.innerHTML = '';
-
-                if (data.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="12" style="padding:20px; color:#666;">لا توجد نتائج مطابقة</td></tr>';
-                    return;
-                }
-
-                data.forEach((m, index) => {
-                    const row = document.createElement('tr');
-                    const statusClass = `badge-${m.securityStatus.replace(/\s+/g, '-')}`;
-                    const riskClass = `risk-${m.riskLevel}`;
-                    const imageUrl = m.photoUrl || `https://ui-avatars.com/api/?name=${m.firstName}+${m.lastName}&background=0f172a&color=fff&size=128`;
-
-                    row.innerHTML = `
-                        <td>${index + 1}</td>
-                        <td><img src="${imageUrl}" class="avatar" alt="صورة"></td>
-                        <td style="font-weight:bold;">${m.firstName} ${m.lastName}</td>
-                        <td>${m.idCardNumber}</td>
-                        <td>${m.role}</td>
-                        <td>${m.phone || '-'}</td>
-                        <td>${m.region || '-'}</td>
-                        <td>${m.district || '-'}</td>
-                        <td style="color:#dc2626; font-weight:bold;">${m.linkedNetworks || '-'}</td>
-                        <td><span class="badge ${statusClass}">${m.securityStatus}</span></td>
-                        <td><span class="risk-badge ${riskClass}">${m.riskLevel}</span></td>
-                        <td><button class="btn btn-primary" style="padding:4px 10px;font-size:12px;">👁️ عرض</button></td>
-                    `;
-                    row.addEventListener('click', () => showDetails(m._id));
-                    tbody.appendChild(row);
-                });
-            } catch (err) {
-                document.getElementById('loading').innerHTML = `<span style="color:red;">❌ خطأ: ${err.message}</span>`;
-            }
-        }
-
-        async function showDetails(id) {
-            try {
-                const res = await fetch(`/api/migrants/${id}`);
-                const m = await res.json();
-                
-                const imageUrl = m.photoUrl || `https://ui-avatars.com/api/?name=${m.firstName}+${m.lastName}&background=0f172a&color=fff&size=256`;
-                const statusClass = `badge-${m.securityStatus.replace(/\s+/g, '-')}`;
-                const riskClass = `risk-${m.riskLevel}`;
-
-                document.getElementById('modalBody').innerHTML = `
-                    <div class="details-grid">
-                        <div class="profile-section">
-                            <img src="${imageUrl}" alt="صورة">
-                            <h3>${m.firstName} ${m.lastName}</h3>
-                            <p><span class="badge ${statusClass}">${m.securityStatus}</span></p>
-                            <p><span class="risk-badge ${riskClass}">خطورة: ${m.riskLevel}</span></p>
-                        </div>
-                        <div class="info-grid">
-                            <div class="info-item"><span class="label">رقم البطاقة</span><span class="value">${m.idCardNumber}</span></div>
-                            <div class="info-item"><span class="label">الجنس</span><span class="value">${m.gender || '-'}</span></div>
-                            <div class="info-item"><span class="label">تاريخ الميلاد</span><span class="value">${formatDate(m.birthDate)}</span></div>
-                            <div class="info-item"><span class="label">العمر</span><span class="value">${m.age ? m.age + ' سنة' : '-'}</span></div>
-                            <div class="info-item"><span class="label">الهاتف</span><span class="value">${m.phone || '-'}</span></div>
-                            <div class="info-item"><span class="label">هاتف بديل</span><span class="value">${m.altPhone || '-'}</span></div>
-                            <div class="info-item"><span class="label">الإقليم</span><span class="value">${m.region}</span></div>
-                            <div class="info-item"><span class="label">المنطقة</span><span class="value">${m.district}</span></div>
-                            <div class="info-item" style="grid-column: 1/-1;"><span class="label">العنوان الكامل</span><span class="value">${m.address}</span></div>
-                            
-                            <div class="section-title">🔗 معلومات استخباراتية</div>
-                            <div class="info-item" style="grid-column: 1/-1;"><span class="label">الشبكات المرتبطة</span><span class="value" style="color:#dc2626;">${m.linkedNetworks || 'لا يوجد'}</span></div>
-                            <div class="info-item" style="grid-column: 1/-1;"><span class="label">المركبة / القارب</span><span class="value">${m.vehicleInfo || 'لا يوجد'}</span></div>
-                            
-                            ${m.notes ? `<div class="security-notes"><h4 style="font-size:13px;color:#92400e;margin-bottom:5px;">📝 ملاحظات أمنية</h4><p style="font-size:13px;color:#78350f;">${m.notes}</p></div>` : ''}
-                        </div>
-                    </div>
-                `;
-                document.getElementById('detailsModal').classList.add('active');
-            } catch (err) { alert('خطأ: ' + err.message); }
-        }
-
-        // إضافة سجل جديد
-        document.getElementById('addForm').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const formData = new FormData(e.target);
-            const data = Object.fromEntries(formData.entries());
-            
-            try {
-                const res = await fetch('/api/migrants', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(data)
-                });
-                
-                if (res.ok) {
-                    alert('✅ تم حفظ السجل بنجاح');
-                    document.getElementById('addModal').classList.remove('active');
-                    e.target.reset();
-                    fetchMigrants();
-                    fetchStats();
-                } else {
-                    const err = await res.json();
-                    alert('❌ خطأ: ' + (err.error || err.message));
-                }
-            } catch (err) { alert('❌ خطأ في الاتصال'); }
-        });
-
-        // البحث
-        let searchTimeout;
-        document.getElementById('searchInput').addEventListener('input', () => {
-            clearTimeout(searchTimeout);
-            searchTimeout = setTimeout(fetchMigrants, 400);
-        });
-
-        document.getElementById('openAddForm').addEventListener('click', () => document.getElementById('addModal').classList.add('active'));
-        document.getElementById('resetFilters').addEventListener('click', () => {
-            document.getElementById('searchInput').value = '';
-            document.getElementById('regionFilter').value = '';
-            document.getElementById('districtFilter').innerHTML = '<option value="">🏙️ كل المناطق</option>';
-            document.getElementById('roleFilter').value = '';
-            document.getElementById('statusFilter').value = '';
-            document.getElementById('riskFilter').value = '';
-            fetchMigrants();
-        });
-
-        // الوقت الحالي
-        setInterval(() => {
-            document.getElementById('currentTime').textContent = new Date().toLocaleString('ar-EG');
-        }, 1000);
-
-        // التشغيل
-        document.addEventListener('DOMContentLoaded', () => {
-            loadRegions();
-            fetchStats();
-            fetchMigrants();
-        });
-    </script>
-</body>
-</html>
+        <div class="kpi-card danger"><span class="kpi-icon">⚠️</span><div class="kpi-label">خطورة عالية/حرجة</div><div class="kpi-value"
