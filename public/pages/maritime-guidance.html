@@ -199,6 +199,31 @@ textarea.fc{resize:vertical;min-height:70px;line-height:1.6}
 .auth .box a{display:inline-block;margin-top:18px;padding:12px 32px;border-radius:10px;background:linear-gradient(145deg,var(--gold-l),var(--gold));color:var(--navy);font-weight:900;text-decoration:none}
 .skel{height:14px;border-radius:7px;background:linear-gradient(90deg,var(--line-2) 25%,var(--line) 50%,var(--line-2) 75%);background-size:200% 100%;animation:sk 1.2s infinite}
 @keyframes sk{to{background-position:-200% 0}}
+/* photo / camera / circulars */
+.photo-sec{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.ph-box{width:132px;height:176px;border-radius:14px;border:2px dashed var(--line);background:var(--bg);display:grid;place-items:center;overflow:hidden;flex-shrink:0;color:var(--t3);cursor:pointer}
+.ph-box img{width:100%;height:100%;object-fit:cover;display:block}
+.ph-box.has{border-style:solid;border-color:var(--gold)}
+.ph-box i{font-size:40px;opacity:.45}
+.ph-actions{display:flex;gap:9px;flex-wrap:wrap}
+.ph-hint{font-size:12px;color:var(--t3);font-weight:700;max-width:340px;margin-top:10px}
+.avatar.ph{padding:0;overflow:hidden;cursor:zoom-in}
+.avatar.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.cam-wrap{position:relative;background:#000;border-radius:14px;overflow:hidden;aspect-ratio:3/4;max-height:60vh;margin:0 auto;width:min(100%,400px)}
+.cam-wrap video{width:100%;height:100%;object-fit:cover;display:block}
+.cam-wrap.front video{transform:scaleX(-1)}
+.cam-guide{position:absolute;inset:9% 16%;border:2px dashed rgba(255,255,255,.75);border-radius:50%/44%;pointer-events:none;box-shadow:0 0 0 999px rgba(0,0,0,.28)}
+.crop-box{position:relative;width:270px;height:360px;margin:0 auto;border-radius:12px;overflow:hidden;touch-action:none;cursor:grab;background:#111;box-shadow:0 0 0 3px var(--gold)}
+.crop-box:active{cursor:grabbing}
+.crop-box canvas{width:100%;height:100%;display:block}
+.crop-ctl{display:flex;align-items:center;gap:10px;margin-top:16px;justify-content:center;color:var(--t2)}
+.crop-ctl input{width:210px;accent-color:var(--gold)}
+.circ{border:1.5px solid var(--line);border-radius:12px;padding:14px;margin-bottom:10px;background:var(--bg);position:relative}
+.circ.act{border-color:var(--bad);background:var(--bad-bg)}
+.circ .x{position:absolute;inset-inline-end:10px;top:10px}
+.circ .tag{font-size:12px;font-weight:900;color:var(--t3);margin-bottom:8px;display:block}
+.lightbox{align-items:center!important;cursor:zoom-out}
+.lightbox img{max-width:92vw;max-height:86vh;border-radius:14px;box-shadow:var(--sh-l);background:#fff}
 @media(max-width:760px){
   body{padding:10px}.header{padding:18px}.h-text h1{font-size:20px}.h-icon{width:50px;height:50px;font-size:22px}
   .h-actions{width:100%}.h-actions .btn{flex:1;padding:10px 12px}.h-actions .btn span{display:none}
@@ -222,6 +247,21 @@ textarea.fc{resize:vertical;min-height:70px;line-height:1.6}
 <div class="overlay" id="personModal" role="dialog" aria-modal="true"><div class="modal">
   <div class="m-head"><h3><i class="fas fa-user-pen" id="pmIcon"></i><span id="pmTitle">إضافة شخص</span></h3><button class="m-x" data-close="personModal" aria-label="إغلاق"><i class="fas fa-xmark"></i></button></div>
   <div class="m-body">
+    <div class="sec"><h4><i class="fas fa-camera"></i> الصورة الشخصية</h4>
+      <div class="photo-sec">
+        <div class="ph-box" id="ph_box" title="انقر للتكبير"><i class="fas fa-user"></i></div>
+        <div>
+          <div class="ph-actions">
+            <button type="button" class="btn btn-line" id="ph_upload"><i class="fas fa-upload"></i> رفع صورة</button>
+            <button type="button" class="btn btn-gold" id="ph_cam"><i class="fas fa-camera"></i> تصوير مباشر</button>
+            <button type="button" class="btn btn-line" id="ph_remove" style="display:none"><i class="fas fa-trash"></i> إزالة</button>
+          </div>
+          <p class="ph-hint">تُضغط الصورة تلقائياً وتُحفظ بدقة مناسبة للبطاقة والطباعة. يمكنك تحريكها وتكبيرها وتدويرها قبل الاعتماد.</p>
+        </div>
+        <input type="file" id="ph_file" accept="image/*" hidden>
+      </div>
+    </div>
+
     <div class="sec"><h4><i class="fas fa-id-card"></i> الهوية</h4><div class="fgrid">
       <div class="fg"><label>الاسم <span class="req">*</span></label><input class="fc" id="p_first" autocomplete="off"></div>
       <div class="fg"><label>اللقب <span class="req">*</span></label><input class="fc" id="p_last" autocomplete="off"></div>
@@ -264,6 +304,11 @@ textarea.fc{resize:vertical;min-height:70px;line-height:1.6}
       <div class="fg"><label>تاريخ الإيقاف</label><input type="date" class="fc" id="p_arrest"></div>
       <div class="fg"><label class="chk" style="padding:0"><input type="checkbox" id="p_wanted"> مبحوث عنه</label></div>
     </div></div>
+
+    <div class="sec"><h4><i class="fas fa-file-shield"></i> منشورات التفتيش</h4>
+      <div id="circList"></div>
+      <button type="button" class="btn btn-line" id="circ_add"><i class="fas fa-plus"></i> إضافة منشور تفتيش</button>
+    </div>
 
     <div class="sec"><h4><i class="fas fa-diagram-project"></i> الروابط مع أشخاص آخرين</h4>
       <div class="linkbox"><input class="fc" id="lk_search" placeholder="🔍 ابحث عن شخص مسجَّل…"><select class="fc" id="lk_person"></select><input class="fc" id="lk_rel" placeholder="طبيعة الصلة (شقيق، شريك، ممول…)"><button type="button" class="btn btn-line" id="lk_add"><i class="fas fa-plus"></i> ربط</button></div>
@@ -318,6 +363,24 @@ textarea.fc{resize:vertical;min-height:70px;line-height:1.6}
   <div class="m-foot"><button class="btn btn-ok" id="o_save"><i class="fas fa-floppy-disk"></i> حفظ</button><button class="btn btn-line" data-close="opModal">إلغاء</button></div>
 </div></div>
 
+<div class="overlay" id="camModal" role="dialog" aria-modal="true"><div class="modal" style="max-width:480px">
+  <div class="m-head"><h3><i class="fas fa-camera"></i><span>التصوير المباشر</span></h3><button class="m-x" data-close="camModal" aria-label="إغلاق"><i class="fas fa-xmark"></i></button></div>
+  <div class="m-body" style="text-align:center"><div class="cam-wrap front"><video id="cam_video" playsinline muted autoplay></video><div class="cam-guide"></div></div><p class="ph-hint" style="margin:10px auto 0">ضع الوجه داخل الإطار ثم اضغط «التقاط».</p></div>
+  <div class="m-foot"><button class="btn btn-gold" id="cam_shot"><i class="fas fa-camera"></i> التقاط</button><button class="btn btn-line" id="cam_flip"><i class="fas fa-camera-rotate"></i> تبديل الكاميرا</button><button class="btn btn-line" data-close="camModal">إغلاق</button></div>
+</div></div>
+
+<div class="overlay" id="cropModal" role="dialog" aria-modal="true"><div class="modal" style="max-width:430px">
+  <div class="m-head"><h3><i class="fas fa-crop-simple"></i><span>ضبط الصورة</span></h3><button class="m-x" data-close="cropModal" aria-label="إغلاق"><i class="fas fa-xmark"></i></button></div>
+  <div class="m-body" style="text-align:center">
+    <div class="crop-box" id="crop_box"><canvas id="crop_cv" width="270" height="360"></canvas></div>
+    <div class="crop-ctl"><i class="fas fa-magnifying-glass-minus"></i><input type="range" id="crop_zoom" min="1" max="3" step="0.01" value="1" aria-label="تكبير"><i class="fas fa-magnifying-glass-plus"></i></div>
+    <p class="ph-hint" style="margin:10px auto 0">اسحب الصورة لتحريكها وكبّرها ليظهر الوجه كاملاً داخل الإطار.</p>
+  </div>
+  <div class="m-foot"><button class="btn btn-ok" id="crop_ok"><i class="fas fa-check"></i> اعتماد</button><button class="btn btn-line" id="crop_rot"><i class="fas fa-rotate-right"></i> تدوير</button><button class="btn btn-line" data-close="cropModal">إلغاء</button></div>
+</div></div>
+
+<div class="overlay lightbox" id="lightbox" role="dialog" aria-modal="true"><img id="lbImg" alt=""></div>
+
 <div class="container">
   <header class="header">
     <div class="h-main">
@@ -353,6 +416,7 @@ textarea.fc{resize:vertical;min-height:70px;line-height:1.6}
       <select class="fsel" id="fZone" aria-label="المنطقة"></select>
       <select class="fsel" id="fSort" aria-label="الترتيب"><option value="new">الأحدث</option><option value="name">الاسم</option><option value="danger">الخطورة</option><option value="ops">عدد العمليات</option></select>
       <label class="chk"><input type="checkbox" id="fWanted"> مبحوث عنهم</label>
+      <label class="chk"><input type="checkbox" id="fCirc"> منشور تفتيش ساري</label>
       <button class="btn-sm" id="fReset"><i class="fas fa-rotate-left"></i> مسح</button>
     </div>
     <div class="t-card">
@@ -416,7 +480,8 @@ textarea.fc{resize:vertical;min-height:70px;line-height:1.6}
   /* ═══════ الحالة ═══════ */
   var persons = [], ops = [], meta = { canWrite: true, canDelete: true, privileged: true, region: '' };
   var editingPerson = null, editingOp = null, pendingConfirm = null, pageNo = 1, PAGE = 25;
-  var formLinks = [], formParts = [];
+  var formLinks = [], formParts = [], formCircs = [], formPhoto, photoCache = {};
+  var CIRC_SCOPES = ["وطني", "دولي", "محلي"], CIRC_STATUSES = ["ساري", "منفّذ", "ملغى"];
 
   /* ═══════ مساعدات ═══════ */
   function $(s) { return document.querySelector(s); }
@@ -456,6 +521,11 @@ textarea.fc{resize:vertical;min-height:70px;line-height:1.6}
   var ROLE_CLS = { 'منظّم': 'b-bad', 'وسيط': 'b-warn', 'ممّول': 'b-pur', 'ناقل برّي': 'b-info', 'مزوّد وسيلة بحرية': 'b-info', 'مرشد / قبطان': 'b-gold', 'أخرى': 'b-slate' };
   var STATUS_CLS = { 'نشط': 'b-bad', 'موقوف': 'b-ok', 'مبحوث عنه': 'b-bad', 'مفرج عنه': 'b-warn', 'محال على القضاء': 'b-info', 'مجهول المكان': 'b-slate', 'متوفى': 'b-slate' };
   var DANGER_CLS = { 'منخفض': 'b-ok', 'متوسط': 'b-warn', 'مرتفع': 'b-bad' };
+  function activeCirc(p) { return (p.circulars || []).filter(function (c) { return c.status === 'ساري'; }); }
+  function avatarHtml(p) { return p.thumb ? '<span class="avatar ph" data-photo="' + p._id + '"><img src="' + esc(p.thumb) + '" alt=""></span>' : '<span class="avatar">' + esc(initials(p)) + '</span>'; }
+  async function fullPerson(id) { if (photoCache[id]) return photoCache[id]; var d = await api('GET', '/persons/' + id); photoCache[id] = d; return d; }
+  function openLightbox(src) { if (!src) return; $('#lbImg').src = src; openModal('lightbox'); }
+  async function openPhoto(id) { var p = personById(id); if (!p) return; openLightbox(p.thumb); try { var d = await fullPerson(id); if (d.photo && $('#lightbox').classList.contains('on')) $('#lbImg').src = d.photo; } catch (e) {} }
   function badge(txt, cls) { return txt ? '<span class="badge ' + (cls || 'b-slate') + '">' + esc(txt) + '</span>' : '<span class="badge b-slate">—</span>'; }
 
   /* ═══════ اختيار الإقليم والمنطقة (مطابق لصفحة الأسطول) ═══════ */
@@ -505,6 +575,7 @@ textarea.fc{resize:vertical;min-height:70px;line-height:1.6}
   }
   function refreshAll() {
     var counts = opCounts();
+    photoCache = {};
     persons.forEach(function (p) { p._ops = counts[p._id] || 0; });
     $('#nPersons').textContent = persons.length; $('#nOps').textContent = ops.length;
     renderKpis(); renderDash(); fillFilterOptions(); renderPersons(); renderOps(); fillNetworkList();
@@ -527,7 +598,7 @@ textarea.fc{resize:vertical;min-height:70px;line-height:1.6}
     var nets = {}; persons.forEach(function (p) { if (p.networkName) nets[p.networkName] = 1; });
     var K = [
       ['fa-users', persons.length, 'إجمالي الأشخاص', '#d4a017', 'var(--gold-bg)'], ['fa-user-secret', org, 'منظِّمون', '#d93f3f', 'var(--bad-bg)'],
-      ['fa-handshake', mid, 'وسطاء', '#d97706', 'var(--warn-bg)'], ['fa-person-circle-exclamation', wanted, 'مبحوث عنهم', '#d93f3f', 'var(--bad-bg)'],
+      ['fa-handshake', mid, 'وسطاء', '#d97706', 'var(--warn-bg)'], ['fa-person-circle-exclamation', wanted, 'مبحوث عنهم', '#d93f3f', 'var(--bad-bg)'], ['fa-file-shield', persons.filter(function (p) { return activeCirc(p).length; }).length, 'منشورات تفتيش سارية', '#d93f3f', 'var(--bad-bg)'],
       ['fa-triangle-exclamation', high, 'خطورة مرتفعة', '#d97706', 'var(--warn-bg)'], ['fa-diagram-project', Object.keys(nets).length, 'شبكات مرصودة', '#7048c9', 'var(--pur-bg)'],
       ['fa-ship', ops.length, 'عمليات مسجَّلة', '#1d4b78', 'var(--info-bg)'], ['fa-people-group', fmtN(mig), 'مجتازون (جملي)', '#0f9d6b', 'var(--ok-bg)'],
       ['fa-heart-crack', fmtN(lost), 'وفيات ومفقودون', '#d93f3f', 'var(--bad-bg)']
@@ -591,10 +662,10 @@ textarea.fc{resize:vertical;min-height:70px;line-height:1.6}
   function allZones() { var s = {}; Object.keys(ZONES_DATA).forEach(function (k) { ZONES_DATA[k].forEach(function (z) { s[z] = 1; }); }); persons.concat(ops).forEach(function (x) { if (x.zone) s[x.zone] = 1; }); return Object.keys(s).sort(); }
   var DANGER_RANK = { 'مرتفع': 3, 'متوسط': 2, 'منخفض': 1 };
   function filteredPersons() {
-    var q = ($('#fSearch').value || '').trim().toLowerCase(), role = $('#fRole').value, st = $('#fStatus').value, dg = $('#fDanger').value, rg = $('#fReg').value, zn = $('#fZone').value, w = $('#fWanted').checked;
+    var q = ($('#fSearch').value || '').trim().toLowerCase(), role = $('#fRole').value, st = $('#fStatus').value, dg = $('#fDanger').value, rg = $('#fReg').value, zn = $('#fZone').value, w = $('#fWanted').checked, cf = $('#fCirc').checked;
     var out = persons.filter(function (p) {
       if (role && p.role !== role) return false; if (st && p.status !== st) return false; if (dg && p.danger !== dg) return false;
-      if (rg && p.region !== rg) return false; if (zn && p.zone !== zn) return false; if (w && !(p.wanted || p.status === 'مبحوث عنه')) return false;
+      if (rg && p.region !== rg) return false; if (zn && p.zone !== zn) return false; if (w && !(p.wanted || p.status === 'مبحوث عنه')) return false; if (cf && !activeCirc(p).length) return false;
       if (q) { var t = [p.firstName, p.lastName, p.alias, p.cin, p.fileNo, p.networkName, p.departurePoint, p.fatherName, (p.phones || []).join(' ')].join(' ').toLowerCase(); if (t.indexOf(q) === -1) return false; }
       return true;
     });
@@ -614,7 +685,7 @@ textarea.fc{resize:vertical;min-height:70px;line-height:1.6}
       $('#pBody').innerHTML = slice.map(function (p, i) {
         var w = p.wanted || p.status === 'مبحوث عنه';
         return '<tr class="' + (w ? 'wanted' : '') + '"><td>' + ((pageNo - 1) * PAGE + i + 1) + '</td>' +
-          '<td class="who"><div class="person"><span class="avatar">' + esc(initials(p)) + '</span><div><strong data-open="' + p._id + '">' + esc(pName(p)) + '</strong><small>' + (p.alias ? 'الكنية: ' + esc(p.alias) : '') + (p.cin ? (p.alias ? ' · ' : '') + '<span class="mono">' + esc(p.cin) + '</span>' : '') + '</small></div></div></td>' +
+          '<td class="who"><div class="person">' + avatarHtml(p) + '<div><strong data-open="' + p._id + '">' + esc(pName(p)) + '</strong><small>' + (p.alias ? 'الكنية: ' + esc(p.alias) : '') + (p.cin ? (p.alias ? ' · ' : '') + '<span class="mono">' + esc(p.cin) + '</span>' : '') + '</small>' + (activeCirc(p).length ? '<span class="badge b-bad" style="margin-top:3px;font-size:11px"><i class="fas fa-file-shield"></i> منشور عدد ' + esc(activeCirc(p)[0].no) + '</span>' : '') + '</div></div></td>' +
           '<td><span class="mono">' + esc(p.fileNo || '—') + '</span></td><td>' + badge(p.role, ROLE_CLS[p.role]) + '</td><td>' + esc(p.networkName || '—') + '</td>' +
           '<td>' + esc(regShort(p.region)) + (p.zone ? '<small style="display:block;color:var(--t3)">' + esc(p.zone) + '</small>' : '') + '</td>' +
           '<td>' + badge(p.status, STATUS_CLS[p.status]) + '</td><td>' + badge(p.danger, DANGER_CLS[p.danger]) + '</td>' +
@@ -679,6 +750,9 @@ textarea.fc{resize:vertical;min-height:70px;line-height:1.6}
     set('#p_role', p.role || 'منظّم'); set('#p_network', p.networkName); set('#p_danger', p.danger || 'متوسط'); set('#p_status', p.status || 'نشط'); set('#p_roleDetail', p.roleDetail); set('#p_vehicles', p.vehiclesUsed);
     set('#p_depPoint', p.departurePoint); set('#p_case', p.caseNumber); set('#p_court', p.court); set('#p_arrest', isoDay(p.arrestDate)); $('#p_wanted').checked = !!p.wanted;
     set('#p_source', p.sourceInfo); set('#p_reliab', p.reliability); set('#p_notes', p.notes);
+    formPhoto = undefined; setPhotoBox(p.thumb || '');
+    if (p._id && p.thumb) { var pid = p._id; fullPerson(pid).then(function (d) { if (editingPerson === pid && formPhoto === undefined && d.photo) setPhotoBox(d.photo); }).catch(function () {}); }
+    formCircs = (p.circulars || []).map(function (c) { return { no: c.no || '', date: isoDay(c.date), issuer: c.issuer || '', scope: c.scope || 'وطني', status: c.status || 'ساري', charge: c.charge || '', note: c.note || '' }; }); renderCircs();
     pGeo.lock(null); pGeo.set(p.region || '', p.zone || '');
     if (!meta.privileged && meta.region) pGeo.lock(meta.region);
     formLinks = (p.links || []).map(function (l) { return { personId: l.personId, relation: l.relation || '' }; });
@@ -687,16 +761,21 @@ textarea.fc{resize:vertical;min-height:70px;line-height:1.6}
   }
   function collectPerson() {
     var g = pGeo.get(), bad = false;
+    var badC = formCircs.some(function (c) { return !String(c.no).trim() && (c.date || c.issuer || c.charge || c.note); });
+    if (badC) { toast('أدخل عدد (رقم) كل منشور تفتيش', 'error'); return null; }
     ['#p_first', '#p_last'].forEach(function (id) { var el = $(id); if (!el.value.trim()) { el.classList.add('err'); bad = true; } else el.classList.remove('err'); });
     if (bad) { toast('الاسم واللقب مطلوبان', 'error'); return null; }
-    return {
+    var out = {
       firstName: $('#p_first').value.trim(), lastName: $('#p_last').value.trim(), alias: $('#p_alias').value.trim(), fatherName: $('#p_father').value.trim(), motherName: $('#p_mother').value.trim(),
       gender: $('#p_gender').value, birthDate: $('#p_birth').value || null, birthPlace: $('#p_birthPlace').value.trim(), nationality: $('#p_nat').value.trim(), cin: $('#p_cin').value.trim(),
       passportNo: $('#p_passport').value.trim(), profession: $('#p_job').value.trim(), phones: $('#p_phones').value, address: $('#p_address').value.trim(), accounts: $('#p_accounts').value.trim(),
       role: $('#p_role').value, networkName: $('#p_network').value.trim(), danger: $('#p_danger').value, status: $('#p_status').value, roleDetail: $('#p_roleDetail').value.trim(),
       vehiclesUsed: $('#p_vehicles').value.trim(), region: g.region, zone: g.zone, departurePoint: $('#p_depPoint').value.trim(), caseNumber: $('#p_case').value.trim(), court: $('#p_court').value.trim(),
-      arrestDate: $('#p_arrest').value || null, wanted: $('#p_wanted').checked, sourceInfo: $('#p_source').value.trim(), reliability: $('#p_reliab').value, notes: $('#p_notes').value.trim(), links: formLinks
+      arrestDate: $('#p_arrest').value || null, wanted: $('#p_wanted').checked, sourceInfo: $('#p_source').value.trim(), reliability: $('#p_reliab').value, notes: $('#p_notes').value.trim(), links: formLinks,
+      circulars: formCircs.filter(function (c) { return String(c.no).trim(); })
     };
+    if (formPhoto !== undefined) { out.photo = formPhoto ? formPhoto.photo : ''; out.thumb = formPhoto ? formPhoto.thumb : ''; }
+    return out;
   }
   async function savePerson() {
     var data = collectPerson(); if (!data) return;
@@ -711,6 +790,70 @@ textarea.fc{resize:vertical;min-height:70px;line-height:1.6}
     } finally { btn.disabled = false; btn.innerHTML = '<i class="fas fa-floppy-disk"></i> حفظ'; }
   }
 
+  /* ═══════ الصورة: رفع / تصوير مباشر / قص ═══════ */
+  function setPhotoBox(src) {
+    var b = $('#ph_box');
+    if (src) { b.innerHTML = '<img src="' + esc(src) + '" alt="">'; b.classList.add('has'); $('#ph_remove').style.display = ''; }
+    else { b.innerHTML = '<i class="fas fa-user"></i>'; b.classList.remove('has'); $('#ph_remove').style.display = 'none'; }
+  }
+  function readFileImg(file) {
+    return new Promise(function (res, rej) {
+      if (!/^image\//.test(file.type)) return rej(new Error('الملف المختار ليس صورة'));
+      var r = new FileReader();
+      r.onload = function () { var im = new Image(); im.onload = function () { res(im); }; im.onerror = function () { rej(new Error('تعذّر قراءة الصورة')); }; im.src = r.result; };
+      r.onerror = function () { rej(new Error('تعذّر قراءة الملف')); }; r.readAsDataURL(file);
+    });
+  }
+  var crop = { img: null, zoom: 1, ox: 0, oy: 0 }, CW = 270, CH = 360;
+  function srcSize(img) { return [img.naturalWidth || img.width, img.naturalHeight || img.height]; }
+  function cropDraw(cv, W, H) {
+    var sz = srcSize(crop.img), s = Math.max(W / sz[0], H / sz[1]) * crop.zoom, w = sz[0] * s, h = sz[1] * s;
+    var mx = Math.max(0, (w - W) / 2), my = Math.max(0, (h - H) / 2);
+    var ox = Math.max(-1, Math.min(1, crop.ox)) * mx, oy = Math.max(-1, Math.min(1, crop.oy)) * my, c = cv.getContext('2d');
+    c.fillStyle = '#fff'; c.fillRect(0, 0, W, H); c.drawImage(crop.img, (W - w) / 2 + ox, (H - h) / 2 + oy, w, h);
+    return [mx, my];
+  }
+  function cropExport(W, H, q) { var cv = document.createElement('canvas'); cv.width = W; cv.height = H; cropDraw(cv, W, H); return cv.toDataURL('image/jpeg', q); }
+  function buildPhotos() {
+    var W = 360, H = 480, q = 0.8, out = '';
+    for (var k = 0; k < 10; k++) { out = cropExport(W, H, q); if (out.length <= 70000) break; q -= 0.08; if (q < 0.45) { q = 0.7; W = Math.round(W * 0.85); H = Math.round(H * 0.85); } }
+    return { photo: out, thumb: cropExport(96, 128, 0.7) };
+  }
+  function openCropper(img) { crop.img = img; crop.zoom = 1; crop.ox = 0; crop.oy = 0; $('#crop_zoom').value = 1; cropDraw($('#crop_cv'), CW, CH); openModal('cropModal'); }
+  function rotateCrop() {
+    var sz = srcSize(crop.img), cv = document.createElement('canvas'); cv.width = sz[1]; cv.height = sz[0];
+    var c = cv.getContext('2d'); c.translate(cv.width / 2, cv.height / 2); c.rotate(Math.PI / 2); c.drawImage(crop.img, -sz[0] / 2, -sz[1] / 2);
+    crop.img = cv; crop.ox = 0; crop.oy = 0; cropDraw($('#crop_cv'), CW, CH);
+  }
+  var camStream = null, camFacing = 'user';
+  function stopCam() { if (camStream) { camStream.getTracks().forEach(function (t) { t.stop(); }); camStream = null; } var v = $('#cam_video'); if (v) v.srcObject = null; }
+  async function startCam() {
+    stopCam();
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { closeModal('camModal'); return toast('الكاميرا غير متاحة في هذا المتصفح (تتطلب اتصال HTTPS) — استعمل «رفع صورة»', 'error'); }
+    try {
+      camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: camFacing }, width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false });
+      var v = $('#cam_video'); v.srcObject = camStream; await v.play(); document.querySelector('.cam-wrap').classList.toggle('front', camFacing === 'user');
+    } catch (e) {
+      closeModal('camModal'); stopCam();
+      toast(e && e.name === 'NotAllowedError' ? 'تم رفض إذن الكاميرا — فعّله من إعدادات المتصفح ثم أعد المحاولة' : (e && e.name === 'NotFoundError' ? 'لا توجد كاميرا في هذا الجهاز' : 'تعذّر تشغيل الكاميرا: ' + ((e && e.message) || '')), 'error');
+    }
+  }
+  function renderCircs() {
+    var host = $('#circList');
+    if (!formCircs.length) { host.innerHTML = '<div class="empty" style="padding:12px">لا توجد منشورات تفتيش مسجَّلة لهذا الشخص</div>'; return; }
+    function sel(i, f, list, v) { return '<select class="fc" data-ci="' + i + '" data-cf="' + f + '">' + list.map(function (x) { return '<option' + (x === v ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>'; }
+    host.innerHTML = formCircs.map(function (c, i) {
+      return '<div class="circ' + (c.status === 'ساري' ? ' act' : '') + '"><span class="tag">منشور التفتيش #' + (i + 1) + '</span><button type="button" class="ib d x" data-rmcirc="' + i + '" title="حذف المنشور"><i class="fas fa-trash"></i></button><div class="fgrid">' +
+        '<div class="fg"><label>عدد (رقم) المنشور <span class="req">*</span></label><input class="fc mono" data-ci="' + i + '" data-cf="no" value="' + esc(c.no) + '" placeholder="مثال: 45/2026"></div>' +
+        '<div class="fg"><label>تاريخ المنشور</label><input type="date" class="fc" data-ci="' + i + '" data-cf="date" value="' + esc(c.date) + '"></div>' +
+        '<div class="fg"><label>الجهة المصدرة</label><input class="fc" data-ci="' + i + '" data-cf="issuer" value="' + esc(c.issuer) + '" placeholder="النيابة العمومية / قاضي التحقيق / الإدارة العامة..."></div>' +
+        '<div class="fg"><label>النطاق</label>' + sel(i, 'scope', CIRC_SCOPES, c.scope) + '</div>' +
+        '<div class="fg"><label>حالة المنشور</label>' + sel(i, 'status', CIRC_STATUSES, c.status) + '</div>' +
+        '<div class="fg"><label>موضوع البحث / التهمة</label><input class="fc" data-ci="' + i + '" data-cf="charge" value="' + esc(c.charge) + '"></div>' +
+        '<div class="fg full"><label>ملحوظة</label><textarea class="fc" data-ci="' + i + '" data-cf="note" style="min-height:60px">' + esc(c.note) + '</textarea></div></div></div>';
+    }).join('');
+  }
+
   /* ═══════ بطاقة الشخص ═══════ */
   function kv(label, val, wide) { return '<div' + (wide ? ' class="wide"' : '') + '><small>' + esc(label) + '</small><b>' + (val === '' || val == null ? '—' : esc(val)) + '</b></div>'; }
   function personOps(p) { return ops.filter(function (o) { return (o.participants || []).some(function (x) { return x.personId === p._id; }); }).sort(function (a, b) { return new Date(b.date) - new Date(a.date); }); }
@@ -720,17 +863,19 @@ textarea.fc{resize:vertical;min-height:70px;line-height:1.6}
     var links = (p.links || []).map(function (l) { var q = personById(l.personId); return q ? '<span class="sel-chip" style="cursor:pointer" data-open="' + q._id + '">' + esc(pName(q)) + (l.relation ? ' — ' + esc(l.relation) : '') + '</span>' : ''; }).join('');
     var back = persons.filter(function (q) { return (q.links || []).some(function (l) { return l.personId === p._id; }); }).map(function (q) { var l = q.links.filter(function (x) { return x.personId === p._id; })[0]; return '<span class="sel-chip" style="cursor:pointer" data-open="' + q._id + '">' + esc(pName(q)) + (l && l.relation ? ' — ' + esc(l.relation) : '') + '</span>'; }).join('');
     $('#cardBody').innerHTML =
-      '<div class="hero"><span class="avatar">' + esc(initials(p)) + '</span><div><h2>' + esc(pName(p)) + (p.alias ? ' <small style="color:var(--t3);font-size:14px">«' + esc(p.alias) + '»</small>' : '') + '</h2><div class="tags">' +
+      '<div class="hero">' + (p.thumb ? '<span class="avatar ph" data-photo="' + p._id + '" style="width:104px;height:138px;border-radius:16px"><img id="cardPhoto" src="' + esc(p.thumb) + '" alt=""></span>' : '<span class="avatar">' + esc(initials(p)) + '</span>') + '<div><h2>' + esc(pName(p)) + (p.alias ? ' <small style="color:var(--t3);font-size:14px">«' + esc(p.alias) + '»</small>' : '') + '</h2><div class="tags">' +
       badge(p.role, ROLE_CLS[p.role]) + badge(p.status, STATUS_CLS[p.status]) + badge('خطورة ' + p.danger, DANGER_CLS[p.danger]) + (w ? '<span class="badge b-bad"><i class="fas fa-circle-exclamation"></i> مبحوث عنه</span>' : '') + '<span class="badge b-slate mono">' + esc(p.fileNo || '') + '</span></div></div></div>' +
       '<div class="sec"><h4><i class="fas fa-id-card"></i> الهوية</h4><div class="kv">' + kv('الاسم', p.firstName) + kv('اللقب', p.lastName) + kv('اسم الأب', p.fatherName) + kv('اسم الأم', p.motherName) + kv('الجنس', p.gender) + kv('تاريخ الولادة', p.birthDate ? fmtDate(p.birthDate) : '') + kv('مكان الولادة', p.birthPlace) + kv('الجنسية', p.nationality) + kv('بطاقة التعريف', p.cin) + kv('جواز السفر', p.passportNo) + kv('المهنة', p.profession) + '</div></div>' +
       '<div class="sec"><h4><i class="fas fa-phone"></i> الاتصال</h4><div class="kv">' + kv('الهاتف', (p.phones || []).join(' · ')) + kv('العنوان', p.address) + kv('حسابات التواصل', p.accounts, true) + '</div></div>' +
       '<div class="sec"><h4><i class="fas fa-user-secret"></i> الدور والشبكة</h4><div class="kv">' + kv('الدور', p.role) + kv('الشبكة', p.networkName) + kv('الإقليم', regShort(p.region)) + kv('المنطقة', p.zone) + kv('نقطة الانطلاق', p.departurePoint) + kv('الوسائل المستعملة', p.vehiclesUsed) + kv('تفاصيل الدور', p.roleDetail, true) + '</div></div>' +
       '<div class="sec"><h4><i class="fas fa-scale-balanced"></i> الوضعية القضائية</h4><div class="kv">' + kv('رقم القضية', p.caseNumber) + kv('المحكمة / النيابة', p.court) + kv('تاريخ الإيقاف', p.arrestDate ? fmtDate(p.arrestDate) : '') + kv('مبحوث عنه', w ? 'نعم' : 'لا') + '</div></div>' +
+      '<div class="sec"><h4><i class="fas fa-file-shield"></i> منشورات التفتيش (' + (p.circulars || []).length + ')</h4>' + ((p.circulars || []).length ? '<table class="mini"><thead><tr><th>العدد</th><th>التاريخ</th><th>الجهة المصدرة</th><th>النطاق</th><th>موضوع البحث</th><th>الحالة</th><th>ملحوظة</th></tr></thead><tbody>' + p.circulars.map(function (c) { return '<tr><td><b class="mono">' + esc(c.no) + '</b></td><td>' + (c.date ? fmtDate(c.date) : '—') + '</td><td>' + esc(c.issuer || '—') + '</td><td>' + esc(c.scope || '—') + '</td><td>' + esc(c.charge || '—') + '</td><td>' + badge(c.status, c.status === 'ساري' ? 'b-bad' : (c.status === 'منفّذ' ? 'b-ok' : 'b-slate')) + '</td><td>' + esc(c.note || '—') + '</td></tr>'; }).join('') + '</tbody></table>' : '<div class="empty" style="padding:14px">لا يوجد منشور تفتيش</div>') + '</div>' +
       '<div class="sec"><h4><i class="fas fa-ship"></i> العمليات المرتبطة (' + po.length + ')</h4>' + (po.length ? '<table class="mini"><thead><tr><th>رقم العملية</th><th>التاريخ</th><th>المنطقة</th><th>الجملي</th><th>النتيجة</th></tr></thead><tbody>' + po.map(function (o) { return '<tr><td><b class="mono">' + esc(o.opNo) + '</b></td><td>' + fmtDate(o.date) + '</td><td>' + esc(o.zone || o.region || '—') + '</td><td>' + fmtN(o.migrantsTotal) + '</td><td>' + esc(o.outcome) + '</td></tr>'; }).join('') + '</tbody></table>' : '<div class="empty" style="padding:14px">لا توجد عمليات مرتبطة</div>') + '</div>' +
       ((links || back) ? '<div class="sec"><h4><i class="fas fa-diagram-project"></i> الروابط</h4>' + (links ? '<div style="font-size:12px;font-weight:800;color:var(--t3);margin-bottom:6px">مرتبط بـ</div><div class="sel-chips">' + links + '</div>' : '') + (back ? '<div style="font-size:12px;font-weight:800;color:var(--t3);margin:10px 0 6px">مذكور عند</div><div class="sel-chips">' + back + '</div>' : '') + '</div>' : '') +
       '<div class="sec"><h4><i class="fas fa-circle-info"></i> المصدر والملاحظات</h4><div class="kv">' + kv('مصدر المعلومة', p.sourceInfo) + kv('الموثوقية', p.reliability) + kv('أُنشئ بواسطة', (p.createdByName || '') + (p.createdAt ? ' — ' + fmtDate(p.createdAt) : '')) + kv('آخر تعديل', p.editedAt ? ((p.editedByName || '') + ' — ' + fmtDate(p.editedAt)) : '') + kv('ملاحظات', p.notes, true) + '</div></div>';
     $('#cardFoot').innerHTML = '<button class="btn btn-gold" data-pprint="' + p._id + '"><i class="fas fa-print"></i> طباعة البطاقة</button>' + (meta.canWrite ? '<button class="btn btn-line" data-pedit="' + p._id + '"><i class="fas fa-pen"></i> تعديل</button>' : '') + '<button class="btn btn-line" data-close="cardModal">إغلاق</button>';
     openModal('cardModal');
+    if (p.thumb) { fullPerson(p._id).then(function (d) { var im = $('#cardPhoto'); if (im && d.photo && $('#cardModal').classList.contains('on')) im.src = d.photo; }).catch(function () {}); }
   }
 
   /* ═══════ نموذج العملية ═══════ */
@@ -792,18 +937,20 @@ textarea.fc{resize:vertical;min-height:70px;line-height:1.6}
       sectionTitle: 'وثيقة سرية — للاستعمال الرسمي  ·  ' + (f.length ? f.join(' · ') : 'كل السجلات') + '  ·  العدد: ' + list.length,
       stats: [{ value: list.length, label: '👥 عدد الأشخاص' }, { value: cnt(function (p) { return p.role === 'منظّم'; }), label: '🕴️ منظِّمون' }, { value: cnt(function (p) { return p.role === 'وسيط'; }), label: '🤝 وسطاء' }, { value: cnt(function (p) { return p.wanted || p.status === 'مبحوث عنه'; }), label: '🚨 مبحوث عنهم' }, { value: cnt(function (p) { return p.danger === 'مرتفع'; }), label: '⚠️ خطورة مرتفعة' }],
       tables: [{
-        title: '١) قائمة المنظِّمين والوسطاء', widths: ['8mm', '', '24mm', '', '', '', '', '', ''],
-        columns: ['#', 'الاسم واللقب (الكنية)', 'رقم الملف', 'الدور', 'الشبكة', 'الإقليم / المنطقة', 'الحالة', 'الخطورة', 'الهاتف'],
+        title: '١) قائمة المنظِّمين والوسطاء', widths: ['8mm', '15mm', '', '24mm', '', '', '', '', '', '', ''],
+        columns: ['#', 'الصورة', 'الاسم واللقب (الكنية)', 'رقم الملف', 'الدور', 'الشبكة', 'الإقليم / المنطقة', 'الحالة', 'منشور التفتيش', 'الخطورة', 'الهاتف'],
         rows: list.map(function (p, i) {
           var danger = p.danger === 'مرتفع' ? { type: 'badge', text: p.danger, variant: 'danger' } : (p.danger === 'متوسط' ? { type: 'badge', text: p.danger, variant: 'warning' } : { type: 'badge', text: p.danger || '—', variant: 'success' });
-          return [i + 1, { text: pName(p) + (p.alias ? ' («' + p.alias + '»)' : ''), align: 'right', bold: true }, p.fileNo || '—', p.role, p.networkName || '—', (regShort(p.region) || '—') + (p.zone ? ' / ' + p.zone : ''), p.status, danger, (p.phones || [])[0] || '—'];
+          var ac = activeCirc(p);
+          return [i + 1, p.thumb ? { type: 'img', src: p.thumb } : '—', { text: pName(p) + (p.alias ? ' («' + p.alias + '»)' : ''), align: 'right', bold: true }, p.fileNo || '—', p.role, p.networkName || '—', (regShort(p.region) || '—') + (p.zone ? ' / ' + p.zone : ''), p.status, ac.length ? { text: 'عدد ' + ac[0].no, bold: true, color: '#b91c1c', small: true } : '—', danger, (p.phones || [])[0] || '—'];
         })
       }],
       charts: [{ title: 'التوزيع حسب الدور', svg: svgBars(countBy(list, function (p) { return p.role; }), '#c9a227') }, { title: 'التوزيع حسب الإقليم', svg: svgBars(countBy(list, function (p) { return p.region ? regShort(p.region) : 'غير محدد'; }), '#1e3a5f') }].filter(function (c) { return c.svg; })
     });
   }
-  function printCard(id) {
-    var p = personById(id); if (!p) return; var po = personOps(p), w = p.wanted || p.status === 'مبحوث عنه';
+  async function printCard(id) {
+    var p = personById(id); if (!p) return; var po = personOps(p), w = p.wanted || p.status === 'مبحوث عنه', ac = activeCirc(p), full = p;
+    try { full = await fullPerson(id); } catch (e) {}
     var pair = function (a, b, c, d) { return [{ text: a, bold: true, color: '#475569' }, { text: b || '—', align: 'right' }, { text: c, bold: true, color: '#475569' }, { text: d || '—', align: 'right' }]; };
     var tb = [
       { title: '١) الهوية', widths: ['24mm', '', '24mm', ''], columns: ['البيان', 'القيمة', 'البيان', 'القيمة'], rows: [pair('الاسم', p.firstName, 'اللقب', p.lastName), pair('الكنية', p.alias, 'الجنس', p.gender), pair('اسم الأب', p.fatherName, 'اسم الأم', p.motherName), pair('تاريخ الولادة', p.birthDate ? fmtDate(p.birthDate) : '', 'مكان الولادة', p.birthPlace), pair('بطاقة التعريف', p.cin, 'جواز السفر', p.passportNo), pair('الجنسية', p.nationality, 'المهنة', p.profession)] },
@@ -811,6 +958,8 @@ textarea.fc{resize:vertical;min-height:70px;line-height:1.6}
       { title: '٣) الدور والشبكة والتمركز', widths: ['24mm', '', '24mm', ''], columns: ['البيان', 'القيمة', 'البيان', 'القيمة'], rows: [pair('الدور', p.role, 'الشبكة', p.networkName), pair('الإقليم', regShort(p.region), 'المنطقة', p.zone), pair('نقطة الانطلاق', p.departurePoint, 'مستوى الخطورة', p.danger), [{ text: 'تفاصيل الدور', bold: true, color: '#475569' }, { text: p.roleDetail || '—', align: 'right', small: true }, { text: 'الحالة', bold: true, color: '#475569' }, { text: p.status, align: 'right' }]] },
       { title: '٤) الوضعية القضائية', widths: ['24mm', '', '24mm', ''], columns: ['البيان', 'القيمة', 'البيان', 'القيمة'], rows: [pair('رقم القضية', p.caseNumber, 'المحكمة / النيابة', p.court), pair('تاريخ الإيقاف', p.arrestDate ? fmtDate(p.arrestDate) : '', 'مبحوث عنه', w ? 'نعم' : 'لا')] }
     ];
+    var circs = p.circulars || [];
+    if (circs.length) tb.splice(4, 0, { title: '٤-م) منشورات التفتيش', columns: ['العدد (الرقم)', 'التاريخ', 'الجهة المصدرة', 'النطاق', 'موضوع البحث / التهمة', 'الحالة', 'ملحوظة'], rows: circs.map(function (c) { return [{ text: c.no, bold: true }, c.date ? fmtDate(c.date) : '—', c.issuer || '—', c.scope || '—', { text: c.charge || '—', small: true }, c.status === 'ساري' ? { type: 'badge', text: 'ساري', variant: 'danger' } : { type: 'badge', text: c.status || '—', variant: c.status === 'منفّذ' ? 'success' : 'neutral' }, { text: c.note || '—', small: true }]; }) });
     tb.push({ title: '٥) العمليات المرتبطة (' + po.length + ')', columns: ['رقم العملية', 'التاريخ', 'الإقليم / المنطقة', 'نقطة الانطلاق', 'الجملي', 'وفيات / مفقودون', 'النتيجة'], rows: po.length ? po.map(function (o) { return [o.opNo, fmtDate(o.date), (regShort(o.region) || '—') + (o.zone ? ' / ' + o.zone : ''), o.departurePoint || '—', fmtN(o.migrantsTotal), fmtN(o.deceased) + ' / ' + fmtN(o.missing), o.outcome]; }) : [['لا توجد عمليات مرتبطة', '', '', '', '', '', '']] });
     var lk = (p.links || []).map(function (l) { var q = personById(l.personId); return q ? [pName(q), q.fileNo || '—', q.role, l.relation || '—'] : null; }).filter(Boolean);
     if (lk.length) tb.push({ title: '٦) الروابط', columns: ['الاسم', 'رقم الملف', 'الدور', 'طبيعة الصلة'], rows: lk });
@@ -819,7 +968,10 @@ textarea.fc{resize:vertical;min-height:70px;line-height:1.6}
       type: 'guidance', title: 'بطاقة منظِّم / وسيط — ' + pName(p), subtitle: 'Individual Profile',
       sectionTitle: 'وثيقة سرية — للاستعمال الرسمي  ·  رقم الملف: ' + (p.fileNo || '—') + '  ·  ' + p.role + (p.networkName ? '  ·  الشبكة: ' + p.networkName : ''),
       stats: [{ value: p.role, label: '🕴️ الدور' }, { value: p.status, label: '📌 الحالة' }, { value: p.danger, label: '⚠️ مستوى الخطورة' }, { value: po.length, label: '🚢 عدد العمليات' }],
-      tables: tb
+      vessel: { label: 'منظِّم / وسيط', numLabel: 'رقم الملف', name: pName(p) + (p.alias ? ' («' + p.alias + '»)' : ''), num: p.fileNo || '', photo: full.photo || p.thumb || '', photoW: 36, photoH: 46,
+        ribbon: ac.length ? { text: '🚨 مبحوث عنه — منشور عدد ' + ac[0].no, color: '#dc2626' } : (w ? { text: '🚨 مبحوث عنه', color: '#dc2626' } : null),
+        details: [['الدور', p.role], ['الشبكة', p.networkName], ['الإقليم', regShort(p.region)], ['المنطقة', p.zone], ['الحالة', p.status], ['الخطورة', p.danger]] },
+      tables: tb.map(function (t, i) { var n = String(i + 1).replace(/\d/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[d]; }); t.title = t.title.replace(/^[٠-٩]+(-م)?\)/, n + ')'); return t; })
     });
   }
   function printOps() {
@@ -843,11 +995,43 @@ textarea.fc{resize:vertical;min-height:70px;line-height:1.6}
     function goTab(n) { var t = document.querySelector('.tab[data-tab="' + n + '"]'); if (t) t.click(); }
     $('#addPersonBtn').addEventListener('click', function () { if (!meta.canWrite) return toast('ليس لديك صلاحية التسجيل', 'error'); openPerson(null); });
     $('#addOpBtn').addEventListener('click', function () { if (!meta.canWrite) return toast('ليس لديك صلاحية التسجيل', 'error'); openOp(null); });
+    $('#ph_upload').addEventListener('click', function () { $('#ph_file').click(); });
+    $('#ph_file').addEventListener('change', async function () {
+      var f = this.files && this.files[0]; this.value = ''; if (!f) return;
+      if (f.size > 15 * 1024 * 1024) return toast('الصورة كبيرة جداً (الحد الأقصى 15 ميغابايت)', 'error');
+      try { openCropper(await readFileImg(f)); } catch (e) { toast(e.message, 'error'); }
+    });
+    $('#ph_cam').addEventListener('click', function () { openModal('camModal'); startCam(); });
+    $('#ph_remove').addEventListener('click', function () { formPhoto = ''; setPhotoBox(''); });
+    $('#ph_box').addEventListener('click', function () { var im = this.querySelector('img'); if (im) openLightbox(im.src); });
+    $('#cam_flip').addEventListener('click', function () { camFacing = camFacing === 'user' ? 'environment' : 'user'; startCam(); });
+    $('#cam_shot').addEventListener('click', function () {
+      var v = $('#cam_video'); if (!v.videoWidth) return toast('الكاميرا لم تجهز بعد', 'info');
+      var cv = document.createElement('canvas'); cv.width = v.videoWidth; cv.height = v.videoHeight; cv.getContext('2d').drawImage(v, 0, 0);
+      stopCam(); closeModal('camModal'); openCropper(cv);
+    });
+    $('#crop_zoom').addEventListener('input', function () { crop.zoom = parseFloat(this.value) || 1; cropDraw($('#crop_cv'), CW, CH); });
+    $('#crop_rot').addEventListener('click', rotateCrop);
+    $('#crop_ok').addEventListener('click', function () { formPhoto = buildPhotos(); setPhotoBox(formPhoto.photo); closeModal('cropModal'); });
+    (function () {
+      var box = $('#crop_box'), drag = null;
+      box.addEventListener('pointerdown', function (e) { drag = { x: e.clientX, y: e.clientY }; box.setPointerCapture(e.pointerId); });
+      box.addEventListener('pointermove', function (e) {
+        if (!drag || !crop.img) return; var m = cropDraw($('#crop_cv'), CW, CH), r = box.getBoundingClientRect(), k = CW / r.width;
+        var dx = (e.clientX - drag.x) * k, dy = (e.clientY - drag.y) * k; drag = { x: e.clientX, y: e.clientY };
+        if (m[0] > 0) crop.ox += dx / m[0]; if (m[1] > 0) crop.oy += dy / m[1]; crop.ox = Math.max(-1, Math.min(1, crop.ox)); crop.oy = Math.max(-1, Math.min(1, crop.oy)); cropDraw($('#crop_cv'), CW, CH);
+      });
+      box.addEventListener('pointerup', function () { drag = null; }); box.addEventListener('pointercancel', function () { drag = null; });
+    })();
+    $('#circ_add').addEventListener('click', function () { formCircs.push({ no: '', date: '', issuer: '', scope: CIRC_SCOPES[0], status: CIRC_STATUSES[0], charge: '', note: '' }); renderCircs(); var l = $$('#circList [data-cf="no"]'); if (l.length) l[l.length - 1].focus(); });
+    function circEdit(e) { var t = e.target; if (t.dataset.ci === undefined) return; var c = formCircs[parseInt(t.dataset.ci, 10)]; if (!c) return; c[t.dataset.cf] = t.value; if (t.dataset.cf === 'status') t.closest('.circ').classList.toggle('act', t.value === 'ساري'); }
+    $('#circList').addEventListener('input', circEdit); $('#circList').addEventListener('change', circEdit);
+    $('#lightbox').addEventListener('click', function () { closeModal('lightbox'); });
     $('#p_save').addEventListener('click', savePerson); $('#o_save').addEventListener('click', saveOp);
     $('#themeBtn').addEventListener('click', function () { document.body.classList.toggle('dark'); var d = document.body.classList.contains('dark'); try { localStorage.setItem('theme', d ? 'dark' : 'light'); } catch (e) {} this.innerHTML = d ? '<i class="fas fa-sun"></i>' : '<i class="fas fa-moon"></i>'; });
-    ['#fSearch', '#fRole', '#fStatus', '#fDanger', '#fZone', '#fSort', '#fWanted'].forEach(function (id) { $(id).addEventListener(id === '#fSearch' ? 'input' : 'change', function () { pageNo = 1; renderPersons(); }); });
+    ['#fSearch', '#fRole', '#fStatus', '#fDanger', '#fZone', '#fSort', '#fWanted', '#fCirc'].forEach(function (id) { $(id).addEventListener(id === '#fSearch' ? 'input' : 'change', function () { pageNo = 1; renderPersons(); }); });
     $('#fReg').addEventListener('change', function () { $('#fZone').value = ''; fillFilterOptions(); pageNo = 1; renderPersons(); });
-    $('#fReset').addEventListener('click', function () { ['#fSearch', '#fRole', '#fStatus', '#fDanger', '#fReg', '#fZone'].forEach(function (id) { $(id).value = ''; }); $('#fWanted').checked = false; $('#fSort').value = 'new'; fillFilterOptions(); pageNo = 1; renderPersons(); });
+    $('#fReset').addEventListener('click', function () { ['#fSearch', '#fRole', '#fStatus', '#fDanger', '#fReg', '#fZone'].forEach(function (id) { $(id).value = ''; }); $('#fWanted').checked = false; $('#fCirc').checked = false; $('#fSort').value = 'new'; fillFilterOptions(); pageNo = 1; renderPersons(); });
     ['#oSearch', '#oReg', '#oOutcome', '#oFrom', '#oTo'].forEach(function (id) { $(id).addEventListener(id === '#oSearch' ? 'input' : 'change', renderOps); });
     $('#oReset').addEventListener('click', function () { ['#oSearch', '#oReg', '#oOutcome', '#oFrom', '#oTo'].forEach(function (id) { $(id).value = ''; }); renderOps(); });
     $('#pPrint').addEventListener('click', printPersons); $('#oPrint').addEventListener('click', printOps);
@@ -863,8 +1047,10 @@ textarea.fc{resize:vertical;min-height:70px;line-height:1.6}
     $('#confirmYes').addEventListener('click', async function () { var fn = pendingConfirm; closeModal('confirmBox'); pendingConfirm = null; if (fn) await fn(); });
 
     document.addEventListener('click', function (e) {
-      var t = e.target.closest('[data-close],[data-open],[data-pedit],[data-pdel],[data-pprint],[data-oedit],[data-odel],[data-page],[data-rmlink],[data-rmpart],[data-net]'); if (!t) return;
-      if (t.dataset.close) return closeModal(t.dataset.close);
+      var t = e.target.closest('[data-close],[data-open],[data-pedit],[data-pdel],[data-pprint],[data-oedit],[data-odel],[data-page],[data-rmlink],[data-rmpart],[data-net],[data-photo],[data-rmcirc]'); if (!t) return;
+      if (t.dataset.close) { if (t.dataset.close === 'camModal') stopCam(); return closeModal(t.dataset.close); }
+      if (t.dataset.photo) return openPhoto(t.dataset.photo);
+      if (t.dataset.rmcirc !== undefined) { formCircs.splice(parseInt(t.dataset.rmcirc, 10), 1); return renderCircs(); }
       if (t.dataset.open) { closeModal('cardModal'); return showCard(t.dataset.open); }
       if (t.dataset.pprint) return printCard(t.dataset.pprint);
       if (t.dataset.pedit) { closeModal('cardModal'); return openPerson(personById(t.dataset.pedit)); }
@@ -876,8 +1062,8 @@ textarea.fc{resize:vertical;min-height:70px;line-height:1.6}
       if (t.dataset.rmpart) { formParts.splice(parseInt(t.dataset.rmpart, 10), 1); return renderPartChips(); }
       if (t.dataset.net) { $('#fSearch').value = t.dataset.net; goTab('persons'); pageNo = 1; renderPersons(); }
     });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') ['confirmBox', 'cardModal', 'personModal', 'opModal'].forEach(closeModal); });
-    $$('.overlay').forEach(function (ov) { ov.addEventListener('mousedown', function (e) { if (e.target === ov && ov.id !== 'personModal' && ov.id !== 'opModal') closeModal(ov.id); }); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { stopCam(); ['lightbox', 'cropModal', 'camModal', 'confirmBox', 'cardModal', 'personModal', 'opModal'].forEach(closeModal); } });
+    $$('.overlay').forEach(function (ov) { ov.addEventListener('mousedown', function (e) { if (e.target === ov && ['personModal', 'opModal', 'cropModal', 'camModal'].indexOf(ov.id) === -1) closeModal(ov.id); }); });
   }
 
   /* ═══════ الإقلاع ═══════ */
@@ -887,7 +1073,7 @@ textarea.fc{resize:vertical;min-height:70px;line-height:1.6}
     try {
       var m = await api('GET', '/meta');
       meta = m;
-      if (m.roles) ROLES = m.roles; if (m.statuses) STATUSES = m.statuses; if (m.dangers) DANGERS = m.dangers; if (m.reliability) RELIAB = m.reliability; if (m.outcomes) OUTCOMES = m.outcomes;
+      if (m.roles) ROLES = m.roles; if (m.statuses) STATUSES = m.statuses; if (m.dangers) DANGERS = m.dangers; if (m.reliability) RELIAB = m.reliability; if (m.outcomes) OUTCOMES = m.outcomes; if (m.circScopes) CIRC_SCOPES = m.circScopes; if (m.circStatuses) CIRC_STATUSES = m.circStatuses;
     } catch (e) {
       if (e.status === 404) { toast('⚠️ مسارات الإرشاد البحري غير مفعّلة على السيرفر: ارفع routes/guidance.js وسجّله في server.js', 'error'); }
     }
