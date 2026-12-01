@@ -637,7 +637,10 @@ body.exporting .snapshot-body { width: 1600px !important; }
             h += '<tr style="break-inside:avoid;">';
             cells.forEach(cell => {
                 const st = 'padding:1.9mm 1.2mm;vertical-align:middle;' + fill(bg) + tdB;
-                if (cell && typeof cell === 'object' && cell.type === 'badge') {
+                if (cell && typeof cell === 'object' && cell.type === 'img') {
+                    const okI = typeof cell.src === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(cell.src);
+                    h += '<td style="' + st + 'text-align:center;">' + (okI ? '<img src="' + cell.src + '" alt="" style="width:11mm;height:14.5mm;object-fit:cover;border-radius:1mm;border:.3mm solid #cbd5e1;display:inline-block;vertical-align:middle;">' : '<span style="color:#94a3b8;font-size:8pt;">—</span>') + '</td>';
+                } else if (cell && typeof cell === 'object' && cell.type === 'badge') {
                     const v = variants[cell.variant] || variants.neutral;
                     h += '<td style="' + st + 'text-align:center;"><span style="' + fill(v[0]) + 'color:#fff;border:1px solid ' + v[1] + ';padding:.7mm 3mm;border-radius:2.5mm;font-size:8pt;font-weight:800;white-space:nowrap;display:inline-block;">' + esc(cell.text) + '</span></td>';
                 } else if (cell && typeof cell === 'object') {
@@ -703,24 +706,27 @@ body.exporting .snapshot-body { width: 1600px !important; }
             const vz = data.vessel;
             const okUrl = u => typeof u === 'string' && /^(https?:\/\/|\/|data:image\/)/i.test(u.trim());
             const photoHtml = okUrl(vz.photo)
-                ? `<img src="${esc(vz.photo.trim())}" alt="صورة الوسيلة" onerror="this.parentNode.innerHTML='<div style=\\'color:#94a3b8;font-size:9pt;font-weight:700;\\'>لا توجد صورة</div>'" style="width:100%;height:100%;object-fit:cover;display:block;">`
+                ? `<img src="${esc(vz.photo.trim())}" alt="" onerror="this.parentNode.innerHTML='<div style=\\'color:#94a3b8;font-size:9pt;font-weight:700;\\'>لا توجد صورة</div>'" style="width:100%;height:100%;object-fit:cover;display:block;">`
                 : '<div style="color:#94a3b8;font-size:9pt;font-weight:700;">لا توجد صورة</div>';
             // شارة الحالة على الصورة: تظهر فقط عند الصيانة أو العطب، وتختفي تلقائياً عند الرجوع إلى «صالح»
             const stt = String(vz.status || '').trim();
-            const ribbon = stt === 'صيانة'
+            const pw = Math.min(90, Math.max(20, Number(vz.photoW) || 66)), ph = Math.min(70, Math.max(20, Number(vz.photoH) || 40));
+            const customRibbon = vz.ribbon && typeof vz.ribbon === 'object' && vz.ribbon.text
+                ? [/^#[0-9a-f]{6}$/i.test(vz.ribbon.color || '') ? vz.ribbon.color : '#dc2626', '#7f1d1d', String(vz.ribbon.text).slice(0, 80)] : null;
+            const ribbon = customRibbon ? customRibbon : stt === 'صيانة'
                 ? ['#d97706', '#92400e', '🔧 المركب حالياً تحت الصيانة — لا يعمل']
                 : (/^معطب/.test(stt) ? ['#dc2626', '#7f1d1d', '⚠️ المركب حالياً معطّب — لا يعمل'] : null);
             const ribbonHtml = ribbon
-                ? `<div style="position:absolute;left:0;right:0;bottom:0;${fill(ribbon[0])}color:#fff;border-top:.5mm solid ${ribbon[1]};text-align:center;font-size:8.5pt;font-weight:900;padding:1.6mm 1mm;">${ribbon[2]}</div>
+                ? `<div style="position:absolute;left:0;right:0;bottom:0;${fill(ribbon[0])}color:#fff;border-top:.5mm solid ${ribbon[1]};text-align:center;font-size:${pw < 50 ? '7.5' : '8.5'}pt;font-weight:900;padding:1.6mm 1mm;">${esc(ribbon[2])}</div>
                    <div style="position:absolute;inset:0;border:.9mm solid ${ribbon[0]};pointer-events:none;"></div>`
                 : '';
             const det = (Array.isArray(vz.details) ? vz.details : []).filter(r => Array.isArray(r) && r[1] !== undefined && r[1] !== null && r[1] !== '');
             html += `<section style="margin:2mm 12mm 3mm;display:flex;gap:0;border:.35mm solid #cbd5e1;border-radius:2.5mm;overflow:hidden;background:#fff;break-inside:avoid;page-break-inside:avoid;">
-                <div style="width:66mm;height:40mm;flex:none;position:relative;${fill('#f1f5f9')}display:flex;align-items:center;justify-content:center;border-left:1.2mm solid #c9a227;overflow:hidden;">${photoHtml}${ribbonHtml}</div>
+                <div style="width:${pw}mm;height:${ph}mm;flex:none;position:relative;${fill('#f1f5f9')}display:flex;align-items:center;justify-content:center;border-left:1.2mm solid #c9a227;overflow:hidden;">${photoHtml}${ribbonHtml}</div>
                 <div style="flex:1;min-width:0;padding:3mm 5mm;display:flex;flex-direction:column;justify-content:center;">
                     <div style="font-size:7.5pt;color:#64748b;font-weight:800;letter-spacing:.3mm;">${esc(vz.label || 'الوسيلة البحرية')}</div>
                     <div style="font-size:15pt;color:#0f2744;font-weight:900;line-height:1.25;margin:.5mm 0 1.5mm;">${esc(vz.name || '—')}</div>
-                    <div style="display:inline-block;align-self:flex-start;${fill('#0f2744')}color:#fff;border-bottom:.6mm solid #c9a227;padding:.8mm 3.5mm;border-radius:1.5mm;font-size:9.5pt;font-weight:800;margin-bottom:2.2mm;">رقم الوسيلة: ${esc(vz.num || '—')}</div>
+                    <div style="display:inline-block;align-self:flex-start;${fill('#0f2744')}color:#fff;border-bottom:.6mm solid #c9a227;padding:.8mm 3.5mm;border-radius:1.5mm;font-size:9.5pt;font-weight:800;margin-bottom:2.2mm;">${esc(vz.numLabel || 'رقم الوسيلة')}: ${esc(vz.num || '—')}</div>
                     <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:1mm 6mm;">
                         ${det.map(r => `<div style="font-size:8pt;color:#334155;border-bottom:.2mm dashed #cbd5e1;padding-bottom:.6mm;"><span style="color:#64748b;font-weight:700;">${esc(r[0])}: </span><b style="color:#0f2744;">${esc(r[1])}</b></div>`).join('')}
                     </div>
