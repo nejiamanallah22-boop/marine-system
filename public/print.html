@@ -364,6 +364,12 @@ body.exporting .snapshot-body { width: 1600px !important; }
         width: 40mm !important; height: 30mm !important;
     }
 }
+/* صورة الهوية الصغيرة داخل الجداول (تتفوق على قاعدة 40×30mm العامة) */
+.print-table tbody td img.ph-id, .snapshot-body table td img.ph-id, #copied-content table td img.ph-id {
+    width: 12mm !important; height: 16mm !important; min-width: 12mm !important; min-height: 16mm !important;
+    max-width: 12mm !important; max-height: 16mm !important; object-fit: cover !important;
+    border-radius: 1mm !important; border: .3mm solid #94a3b8 !important;
+}
 </style>
 </head>
 <body>
@@ -639,7 +645,7 @@ body.exporting .snapshot-body { width: 1600px !important; }
                 const st = 'padding:1.9mm 1.2mm;vertical-align:middle;' + fill(bg) + tdB;
                 if (cell && typeof cell === 'object' && cell.type === 'img') {
                     const okI = typeof cell.src === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(cell.src);
-                    h += '<td style="' + st + 'text-align:center;">' + (okI ? '<img src="' + cell.src + '" alt="" style="width:11mm;height:14.5mm;object-fit:cover;border-radius:1mm;border:.3mm solid #cbd5e1;display:inline-block;vertical-align:middle;">' : '<span style="color:#94a3b8;font-size:8pt;">—</span>') + '</td>';
+                    h += '<td style="' + st + 'text-align:center;">' + (okI ? '<img class="ph-id" src="' + cell.src + '" alt="" style="width:11mm;height:14.5mm;object-fit:cover;border-radius:1mm;border:.3mm solid #cbd5e1;display:inline-block;vertical-align:middle;">' : '<span style="color:#94a3b8;font-size:8pt;">—</span>') + '</td>';
                 } else if (cell && typeof cell === 'object' && cell.type === 'badge') {
                     const v = variants[cell.variant] || variants.neutral;
                     h += '<td style="' + st + 'text-align:center;"><span style="' + fill(v[0]) + 'color:#fff;border:1px solid ' + v[1] + ';padding:.7mm 3mm;border-radius:2.5mm;font-size:8pt;font-weight:800;white-space:nowrap;display:inline-block;">' + esc(cell.text) + '</span></td>';
