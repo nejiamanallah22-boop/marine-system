@@ -2791,7 +2791,21 @@ function formatMaintenance(log) {
             console.error('❌ Ticket routes module error:', e.message);
         }
     }
-
+   // ⚓ MARITIME GUIDANCE — الإرشاد البحري (v11.3.0)   ← ✅ هنا
+    // ═══════════════════════════════════════════════════════════
+    
+    app.get('/api/guidance/meta', authenticateAccessToken, async (req, res) => {
+        // ...
+    });
+    
+    app.get('/api/guidance/persons', ...);
+    app.get('/api/guidance/operations', ...);
+    app.post('/api/guidance/persons', ...);
+    app.get('/api/guidance/persons/:id', ...);
+    app.put('/api/guidance/persons/:id', ...);
+    app.delete('/api/guidance/persons/:id', ...);
+    
+    console.log('✅ Maritime guidance routes registered (linked to Migrant)');
     // ============ 🚢 VESSEL IMAGE UPLOAD (v11.2.0 — جديد) ============
     (function registerVesselImageRoutes() {
         console.log('🚢 [VESSELS] Registering image routes...');
