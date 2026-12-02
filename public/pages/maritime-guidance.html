@@ -230,6 +230,31 @@ textarea.fc{resize:vertical;min-height:70px;line-height:1.6}
   .g2{grid-template-columns:1fr}.bars .row{grid-template-columns:100px 1fr 38px}
   .modal{border-radius:14px}.m-body{padding:16px;max-height:none}.m-head,.m-foot{padding:12px 16px}
 }
+/* صورة الشخص في الجدول + بطاقات الجوال */
+.ph-thumb{display:inline-grid;place-items:center;width:46px;height:60px;border-radius:10px;overflow:hidden;background:var(--bg);border:1.5px solid var(--line);color:var(--t3);vertical-align:middle}
+.ph-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.ph-thumb:not(.empty){cursor:zoom-in;border-color:var(--gold)}
+.ph-thumb.empty i{font-size:20px;opacity:.5}
+.dt td.c-ph{width:62px;padding:8px 6px}
+.dt td.c-name small{display:block;color:var(--t3);font-size:11.5px;margin-top:2px}
+@media(max-width:760px){
+  .t-wrap{overflow:visible}
+  .dt.pt{display:block;min-width:0;width:100%}
+  .dt.pt thead{display:none}
+  .dt.pt tbody{display:block;padding:10px}
+  .dt.pt tbody tr{display:grid;grid-template-columns:78px 1fr;gap:3px 12px;padding:12px;margin-bottom:10px;border:1px solid var(--line);border-radius:14px;background:var(--card);box-shadow:var(--sh)}
+  .dt.pt tbody tr.wanted{box-shadow:inset -4px 0 0 var(--bad),var(--sh)}
+  .dt.pt td{display:block;padding:2px 0;text-align:right;border:0;font-size:13px}
+  .dt.pt td.c-idx{display:none}
+  .dt.pt td.c-ph{grid-column:1;grid-row:1/span 7;width:auto;padding:0}
+  .dt.pt .ph-thumb{width:78px;height:104px;border-radius:12px}
+  .dt.pt td.c-name{grid-column:2;font-size:14.5px;padding-bottom:4px}
+  .dt.pt td[data-l]{grid-column:2}
+  .dt.pt td[data-l]::before{content:attr(data-l) ': ';color:var(--t3);font-weight:800;font-size:11.5px}
+  .dt.pt td.c-act{grid-column:1/-1;margin-top:6px;padding-top:10px;border-top:1px dashed var(--line)}
+  .dt.pt td.c-act .acts{justify-content:flex-start;gap:8px}
+  .dt.pt td[colspan]{grid-column:1/-1}
+}
 @media print{body{display:none}}
 </style>
 </head>
@@ -422,7 +447,7 @@ textarea.fc{resize:vertical;min-height:70px;line-height:1.6}
     <div class="t-card">
       <div class="t-head"><h2><i class="fas fa-list-ul"></i> سجل المنظِّمين والوسطاء <span class="count" id="pCount">0</span></h2>
         <div class="t-tools"><button class="btn-sm" id="pPrint"><i class="fas fa-print"></i> طباعة القائمة</button><button class="btn-sm" id="pCsv"><i class="fas fa-file-excel"></i> تصدير</button></div></div>
-      <div class="t-wrap"><table class="dt"><thead><tr><th>#</th><th style="text-align:right">الاسم واللقب</th><th>رقم الملف</th><th>الدور</th><th>الشبكة</th><th>الإقليم / المنطقة</th><th>الحالة</th><th>الخطورة</th><th>الهاتف</th><th>إجراءات</th></tr></thead><tbody id="pBody"></tbody></table></div>
+      <div class="t-wrap"><table class="dt pt"><thead><tr><th>#</th><th>الصورة</th><th style="text-align:right">الاسم واللقب</th><th>رقم الملف</th><th>الدور</th><th>الشبكة</th><th>الإقليم / المنطقة</th><th>الحالة</th><th>الخطورة</th><th>الهاتف</th><th>إجراءات</th></tr></thead><tbody id="pBody"></tbody></table></div>
       <div class="pager" id="pPager"></div>
     </div>
   </section>
@@ -680,17 +705,26 @@ textarea.fc{resize:vertical;min-height:70px;line-height:1.6}
     var pages = Math.max(1, Math.ceil(list.length / PAGE)); if (pageNo > pages) pageNo = pages;
     var slice = list.slice((pageNo - 1) * PAGE, pageNo * PAGE);
     if (!slice.length) {
-      $('#pBody').innerHTML = '<tr><td colspan="10"><div class="empty"><i class="fas ' + (persons.length ? 'fa-magnifying-glass' : 'fa-user-secret') + '"></i>' + (persons.length ? 'لا توجد نتائج مطابقة' : 'لا توجد سجلات بعد — ابدأ بإضافة شخص جديد') + '</div></td></tr>';
+      $('#pBody').innerHTML = '<tr><td colspan="11"><div class="empty"><i class="fas ' + (persons.length ? 'fa-magnifying-glass' : 'fa-user-secret') + '"></i>' + (persons.length ? 'لا توجد نتائج مطابقة' : 'لا توجد سجلات بعد — ابدأ بإضافة شخص جديد') + '</div></td></tr>';
     } else {
       $('#pBody').innerHTML = slice.map(function (p, i) {
         var w = p.wanted || p.status === 'مبحوث عنه';
-        return '<tr class="' + (w ? 'wanted' : '') + '"><td>' + ((pageNo - 1) * PAGE + i + 1) + '</td>' +
-          '<td class="who"><div class="person">' + avatarHtml(p) + '<div><strong data-open="' + p._id + '">' + esc(pName(p)) + '</strong><small>' + (p.alias ? 'الكنية: ' + esc(p.alias) : '') + (p.cin ? (p.alias ? ' · ' : '') + '<span class="mono">' + esc(p.cin) + '</span>' : '') + '</small>' + (activeCirc(p).length ? '<span class="badge b-bad" style="margin-top:3px;font-size:11px"><i class="fas fa-file-shield"></i> منشور عدد ' + esc(activeCirc(p)[0].no) + '</span>' : '') + '</div></div></td>' +
-          '<td><span class="mono">' + esc(p.fileNo || '—') + '</span></td><td>' + badge(p.role, ROLE_CLS[p.role]) + '</td><td>' + esc(p.networkName || '—') + '</td>' +
-          '<td>' + esc(regShort(p.region)) + (p.zone ? '<small style="display:block;color:var(--t3)">' + esc(p.zone) + '</small>' : '') + '</td>' +
-          '<td>' + badge(p.status, STATUS_CLS[p.status]) + '</td><td>' + badge(p.danger, DANGER_CLS[p.danger]) + '</td>' +
-          '<td>' + ((p.phones && p.phones.length) ? '<span class="mono">' + esc(p.phones[0]) + '</span>' + (p.phones.length > 1 ? ' <span class="chip">+' + (p.phones.length - 1) + '</span>' : '') : '—') + '</td>' +
-          '<td><div class="acts"><button class="ib v" data-open="' + p._id + '" title="البطاقة"><i class="fas fa-eye"></i></button>' +
+        var ac = activeCirc(p);
+        var ph = p.thumb ? '<span class="ph-thumb" data-photo="' + p._id + '"><img src="' + esc(p.thumb) + '" alt=""></span>' : '<span class="ph-thumb empty"><i class="fas fa-user"></i></span>';
+        var sub = (p.alias ? 'الكنية: ' + esc(p.alias) : '') + (p.cin ? (p.alias ? ' · ' : '') + 'بطاقة: <span class="mono">' + esc(p.cin) + '</span>' : '');
+        var phones = (p.phones && p.phones.length) ? '<span class="mono">' + esc(p.phones[0]) + '</span>' + (p.phones.length > 1 ? ' <span class="chip">+' + (p.phones.length - 1) + '</span>' : '') : '—';
+        return '<tr class="' + (w ? 'wanted' : '') + '"><td class="c-idx">' + ((pageNo - 1) * PAGE + i + 1) + '</td>' +
+          '<td class="c-ph">' + ph + '</td>' +
+          '<td class="who c-name"><strong data-open="' + p._id + '">' + esc(pName(p)) + '</strong>' + (sub ? '<small>' + sub + '</small>' : '') +
+          (ac.length ? '<span class="badge b-bad" style="margin-top:4px;font-size:11px"><i class="fas fa-file-shield"></i> منشور عدد ' + esc(ac[0].no) + '</span>' : '') + '</td>' +
+          '<td data-l="رقم الملف"><span class="mono">' + esc(p.fileNo || '—') + '</span></td>' +
+          '<td data-l="الدور">' + badge(p.role, ROLE_CLS[p.role]) + '</td>' +
+          '<td data-l="الشبكة">' + esc(p.networkName || '—') + '</td>' +
+          '<td data-l="الإقليم / المنطقة">' + esc(regShort(p.region) || '—') + (p.zone ? '<small style="display:block;color:var(--t3)">' + esc(p.zone) + '</small>' : '') + '</td>' +
+          '<td data-l="الحالة">' + badge(p.status, STATUS_CLS[p.status]) + '</td>' +
+          '<td data-l="الخطورة">' + badge(p.danger, DANGER_CLS[p.danger]) + '</td>' +
+          '<td data-l="الهاتف">' + phones + '</td>' +
+          '<td class="c-act"><div class="acts"><button class="ib v" data-open="' + p._id + '" title="البطاقة"><i class="fas fa-eye"></i></button>' +
           '<button class="ib p" data-pprint="' + p._id + '" title="طباعة البطاقة"><i class="fas fa-print"></i></button>' +
           (meta.canWrite ? '<button class="ib e" data-pedit="' + p._id + '" title="تعديل"><i class="fas fa-pen"></i></button>' : '') +
           (meta.canDelete ? '<button class="ib d" data-pdel="' + p._id + '" title="حذف"><i class="fas fa-trash"></i></button>' : '') + '</div></td></tr>';
@@ -922,11 +956,14 @@ textarea.fc{resize:vertical;min-height:70px;line-height:1.6}
     });
     return s + '</svg>';
   }
+  var pendingWin = null;
   function sendPrint(d) {
+    var pw = pendingWin; pendingWin = null;
     d.classification = 'وثيقة سرية — للاستعمال الرسمي حصراً'; d.showSection = true;
     d.sectionTitle = String(d.sectionTitle || '').replace(/^وثيقة سرية — للاستعمال الرسمي\s+·\s+/, '');
-    try { localStorage.setItem('print_data', JSON.stringify(d)); } catch (e) { toast('تعذّر تجهيز الطباعة', 'error'); return; }
-    window.open('/print.html?type=guidance&key=print_data', '_blank');
+    try { localStorage.setItem('print_data', JSON.stringify(d)); } catch (e) { if (pw) { try { pw.close(); } catch (x) {} } toast('تعذّر تجهيز الطباعة', 'error'); return; }
+    var url = '/print.html?type=guidance&key=print_data';
+    if (pw && !pw.closed) pw.location.href = url; else if (!window.open(url, '_blank')) location.href = url;
   }
   function printPersons() {
     var list = filteredPersons(); if (!list.length) { toast('لا توجد سجلات للطباعة', 'error'); return; }
@@ -949,7 +986,8 @@ textarea.fc{resize:vertical;min-height:70px;line-height:1.6}
     });
   }
   async function printCard(id) {
-    var p = personById(id); if (!p) return; var po = personOps(p), w = p.wanted || p.status === 'مبحوث عنه', ac = activeCirc(p), full = p;
+    var p = personById(id); if (!p) return;
+    try { pendingWin = window.open('about:blank', '_blank'); } catch (e) { pendingWin = null; } var po = personOps(p), w = p.wanted || p.status === 'مبحوث عنه', ac = activeCirc(p), full = p;
     try { full = await fullPerson(id); } catch (e) {}
     var pair = function (a, b, c, d) { return [{ text: a, bold: true, color: '#475569' }, { text: b || '—', align: 'right' }, { text: c, bold: true, color: '#475569' }, { text: d || '—', align: 'right' }]; };
     var tb = [
