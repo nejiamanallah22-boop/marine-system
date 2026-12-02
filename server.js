@@ -3676,7 +3676,18 @@ app.put('/api/vessels/:id', authenticateAccessToken, requirePermission('vessels:
     } catch (e) {
         console.error('❌ [FUEL] Failed to load:', e.message);
     }
-
+    // 🧭 GUIDANCE ROUTES — الإرشاد البحري
+    try {
+        require('./routes/guidance')(app, {
+            authenticateAccessToken,
+            csrfProtection,
+            normalizeRole,
+            addSystemLog
+        });
+        console.log('✅ [GUIDANCE] Routes registered');
+    } catch (e) {
+        console.error('❌ [GUIDANCE] Failed to load:', e.message);
+    }
     // ============ AI + IMPORT ============
     aiAndImportRoutes(app, {
         User, Vessel, Maintenance, Notification,
