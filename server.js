@@ -3134,6 +3134,176 @@ if (typeof Migrant === 'undefined' || !Migrant) {
 
     console.log('✅ Maritime guidance routes registered (linked to Migrant)');
     
+        // ═══════════════════════════════════════════════════════════
+    // 📸 MIGRANT FILE UPLOAD — رفع صور المهاجرين (v11.3.0)
+    // ═══════════════════════════════════════════════════════════
+    (function registerMigrantUploadRoutes() {
+        let migrantUpload;
+        try {
+            migrantUpload = require('./middleware/uploadMigrantFiles');
+            console.log('✅ [MIGRANT] Multer loaded');
+        } catch (e) {
+            console.error('❌ [MIGRANT] Multer FAILED:', e.message);
+            return;
+        }
+
+        let cloudinaryMigrant;
+        try {
+            cloudinaryMigrant = require('cloudinary').v2;
+            console.log('✅ [MIGRANT] Cloudinary SDK loaded');
+        } catch (e) {
+            console.error('❌ [MIGRANT] Cloudinary FAILED:', e.message);
+            return;
+        }
+
+        // helper: رفع ملف إلى Cloudinary
+        function uploadToCloudinary(file, folder = 'marine/migrants') {
+            return new Promise((resolve, reject) => {
+                const stream = cloudinaryMigrant.uploader.upload_stream(
+                    {
+                        folder,
+                        resource_type: 'image',
+                        transformation: [
+                            { width: 1600, height: 1600, crop: 'limit' },
+                            { quality: 'auto:good' }
+                        ]
+                    },
+                    (error, result) => {
+                        if (error) return reject(error);
+                        resolve(result);
+                    }
+                );
+                stream.end(file.buffer);
+            });
+        }
+
+        // ─────────────────────────────────────────────
+        // 📤 POST /api/guidance/persons/:id/upload
+        //    رفع صورة / بطاقة هوية لمهاجر
+        //    Body: form-data
+        //      - file: image (مطلوب)
+        //      - type: 'photo' | 'idCardFront' | 'idCardBack' (افتراضي: photo)
+        // ─────────────────────────────────────────────
+        app.post('/api/guidance/persons/:id/upload',
+            authenticateAccessToken,
+            csrfProtection,
+            migrantUpload.single('file'),
+            async (req, res) => {
+                try {
+                    if (typeof Migrant === 'undefined' || !Migrant) {
+                        return res.status(503).json({ success: false, error: 'Migrant غير متاح' });
+                    }
+
+                    const q = buildIdQuery(req.params.id);
+                    if (!q) return res.status(400).json({ success: false, error: 'معرّف غير صالح' });
+
+                    const m = await Migrant.findOne(q);
+                    if (!m) return res.status(404).json({ success: false, error: 'الشخص غير موجود' });
+
+                    if (!req.file) {
+                        return res.status(400).json({ success: false, error: 'لم يتم رفع أي ملف' });
+                    }
+
+                    const uploadType = ['photo', 'idCardFront', 'idCardBack'].includes(req.body.type)
+                        ? req.body.type : 'photo';
+
+                    // حذف الصورة القديمة إن وجدت
+                    const oldUrl = m[`${uploadType}Url`];
+                    if (oldUrl && oldUrl.includes('cloudinary')) {
+                        try {
+                            const parts = oldUrl.split('/upload/');
+                            if (parts[1]) {
+                                const publicId = parts[1].replace(/^v\d+\//, '').replace(/\.[^.]+$/, '');
+                                await cloudinaryMigrant.uploader.destroy(publicId);
+                            }
+                        } catch (e) { /* تجاهل */ }
+                    }
+
+                    // رفع جديد
+                    const result = await uploadToCloudinary(req.file, `marine/migrants/${uploadType}`);
+
+                    m[`${uploadType}Url`] = result.secure_url;
+                    m.lastUpdated = new Date();
+                    await m.save();
+
+                    await addSystemLog({
+                        userId: req.user.id, userName: req.user.name,
+                        action: 'upload', resource: 'migrant',
+                        resourceId: m._id.toString(), resourceName: `${m.firstName} ${m.lastName}`,
+                        status: 'success', ip: req.ip, requestId: req.requestId,
+                        details: { uploadType, size: result.bytes }
+                    });
+
+                    res.json({
+                        success: true,
+                        message: 'تم رفع الصورة بنجاح',
+                        url: result.secure_url,
+                        type: uploadType,
+                        publicId: result.public_id
+                    });
+                } catch (e) {
+                    console.error('❌ POST /api/guidance/persons/:id/upload:', e.message);
+                    res.status(500).json({ success: false, error: 'فشل رفع الصورة' });
+                }
+            }
+        );
+
+        // ─────────────────────────────────────────────
+        // 🗑️ DELETE /api/guidance/persons/:id/photo
+        //    حذف صورة (photo / idCardFront / idCardBack)
+        //    Query: ?type=photo
+        // ─────────────────────────────────────────────
+        app.delete('/api/guidance/persons/:id/photo',
+            authenticateAccessToken,
+            csrfProtection,
+            async (req, res) => {
+                try {
+                    if (typeof Migrant === 'undefined' || !Migrant) {
+                        return res.status(503).json({ success: false, error: 'Migrant غير متاح' });
+                    }
+
+                    const q = buildIdQuery(req.params.id);
+                    if (!q) return res.status(400).json({ success: false, error: 'معرّف غير صالح' });
+
+                    const m = await Migrant.findOne(q);
+                    if (!m) return res.status(404).json({ success: false, error: 'الشخص غير موجود' });
+
+                    const uploadType = ['photo', 'idCardFront', 'idCardBack'].includes(req.query.type)
+                        ? req.query.type : 'photo';
+
+                    const url = m[`${uploadType}Url`];
+                    if (!url) {
+                        return res.status(404).json({ success: false, error: 'لا توجد صورة لحذفها' });
+                    }
+
+                    // حذف من Cloudinary
+                    if (url.includes('cloudinary')) {
+                        try {
+                            const parts = url.split('/upload/');
+                            if (parts[1]) {
+                                const publicId = parts[1].replace(/^v\d+\//, '').replace(/\.[^.]+$/, '');
+                                await cloudinaryMigrant.uploader.destroy(publicId);
+                            }
+                        } catch (e) { /* تجاهل */ }
+                    }
+
+                    m[`${uploadType}Url`] = '';
+                    m.lastUpdated = new Date();
+                    await m.save();
+
+                    res.json({ success: true, message: 'تم حذف الصورة' });
+                } catch (e) {
+                    console.error('❌ DELETE /api/guidance/persons/:id/photo:', e.message);
+                    res.status(500).json({ success: false, error: 'فشل الحذف' });
+                }
+            }
+        );
+
+        console.log('✅ [MIGRANT] Upload routes registered:');
+        console.log('   📌 POST   /api/guidance/persons/:id/upload');
+        console.log('   📌 DELETE /api/guidance/persons/:id/photo');
+    })();
+
     // ============ 🚢 VESSEL IMAGE UPLOAD (v11.2.0 — جديد) ============
     (function registerVesselImageRoutes() {
         console.log('🚢 [VESSELS] Registering image routes...');
