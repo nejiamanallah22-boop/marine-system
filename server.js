@@ -103,19 +103,29 @@ function loadModels() {
         console.log('✅ Models loaded'); return m;
     } catch (e) { console.error('❌ Models:', e.message); process.exit(1); }
 }
-let User, Vessel, Vehicle, Driver, Maintenance, Log, Ticket, Note, Notification, UserSettings, SystemLogo;
-//                            
+
+let User, Vessel, Vehicle, Driver, Maintenance, Log, Ticket, Note,
+    Notification, UserSettings, SystemLogo,
+    Migrant, GuidancePerson, GuidanceOperation;
+//    
 try {
-const m = loadModels();
+    const m = loadModels();
     User = m.User; Vessel = m.Vessel; Maintenance = m.Maintenance; Log = m.Log; Ticket = m.Ticket;
     Note = m.Note || null; Notification = m.Notification || null;
     UserSettings = m.UserSettings || null; SystemLogo = m.SystemLogo || null;
     Vehicle = m.Vehicle || null;
-    Driver = m.Driver || null;   // ← ⚠️ السطر الجديد (أضفه هنا)
+    Driver = m.Driver || null;
+    Migrant = m.Migrant || null;
+    GuidancePerson = m.GuidancePerson || null;
+    GuidanceOperation = m.GuidanceOperation || null;
+
     console.log('📦 Optional:', 'Note=' + (Note?'✅':'❌'), 'Notif=' + (Notification?'✅':'❌'),
         'Settings=' + (UserSettings?'✅':'❌'), 'Logo=' + (SystemLogo?'✅':'❌'));
     console.log('🚛 Vehicle:', Vehicle ? '✅' : '❌');
-    console.log('👨‍✈️ Driver:', Driver ? '✅' : '❌');  // ← ⚠️ للتحقق
+    console.log('👨‍✈️ Driver:', Driver ? '✅' : '❌');
+    console.log('👤 Migrant:', Migrant ? '✅' : '❌');
+    console.log('⚓ GuidancePerson:', GuidancePerson ? '✅' : '❌');
+    console.log('⚓ GuidanceOperation:', GuidanceOperation ? '✅' : '❌');
 } catch (e) { console.error('❌', e.message); process.exit(1); }
 const express = require('express');
 const cors = require('cors');
