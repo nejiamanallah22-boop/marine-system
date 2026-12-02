@@ -39,7 +39,6 @@ const operationSchema = new mongoose.Schema({
     description:   { type: String, maxlength: 5000, default: '' },
     outcome:       { type: String, maxlength: 5000, default: '' },
 
-    // 📎 المرفقات (اختياري)
     attachments: [{
         name:       { type: String, default: '' },
         url:        { type: String, default: '' },
@@ -55,18 +54,12 @@ const operationSchema = new mongoose.Schema({
     updatedAt:     { type: Date, default: Date.now }
 }, { collection: 'guidance_operations', timestamps: false });
 
-// ═══════════════════════════════════════════════════════════
-// 🔍 Indexes
-// ═══════════════════════════════════════════════════════════
 operationSchema.index({ title: 'text', description: 'text' });
 operationSchema.index({ status: 1, startDate: -1 });
 operationSchema.index({ type: 1 });
 operationSchema.index({ region: 1 });
 operationSchema.index({ createdAt: -1 });
 
-// ═══════════════════════════════════════════════════════════
-// 📊 Statics
-// ═══════════════════════════════════════════════════════════
 operationSchema.statics.getStats = async function() {
     const [total, byStatus, byType] = await Promise.all([
         this.countDocuments(),
@@ -80,9 +73,6 @@ operationSchema.statics.getStats = async function() {
     };
 };
 
-// ═══════════════════════════════════════════════════════════
-// 🔄 Hooks
-// ═══════════════════════════════════════════════════════════
 operationSchema.pre('save', function(next) {
     this.updatedAt = new Date();
     next();
