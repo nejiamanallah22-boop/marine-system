@@ -3672,10 +3672,14 @@ app.put('/api/vessels/:id', authenticateAccessToken, requirePermission('vessels:
             authenticateAccessToken,
             csrfProtection
         });
-        console.log('✅ [FUEL] Routes registered');
+                app.set('guidance-mounted', true);
+        console.log('✅ [GUIDANCE] Routes registered');
     } catch (e) {
-        console.error('❌ [FUEL] Failed to load:', e.message);
+        console.error('❌ [GUIDANCE] Failed to load:', e.message);
     }
+    // اختبار سريع: افتح /api/guidance-build في المتصفح
+    app.get('/api/guidance-build', (req, res) => res.json({ build: 'G-2026-12-02', guidanceMounted: !!app.get('guidance-mounted') }));
+        
     // 🧭 GUIDANCE ROUTES — الإرشاد البحري
     try {
         require('./routes/guidance')(app, {
