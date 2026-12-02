@@ -18,7 +18,7 @@ let authenticateAccessToken, csrfProtection, normalizeRole = r => String(r || ''
 let addLog = async () => {};
 const csrf = (req, res, next) => csrfProtection(req, res, next);
 
-const SERVER_VERSION = 'guidance-v1';
+const SERVER_VERSION = 'guidance-v2';
 
 const WRITE_ROLES = ['admin', 'manager', 'editor', 'maintenance_unit'];
 const DELETE_ROLES = ['admin', 'manager'];
@@ -30,6 +30,11 @@ const DANGERS = ['منخفض', 'متوسط', 'مرتفع'];
 const RELIABILITY = ['مؤكدة', 'محتملة', 'غير مؤكدة'];
 const OUTCOMES = ['اعتراض في البحر', 'إنقاذ', 'إحباط قبل الإبحار', 'غرق / حادث', 'وصول للوجهة', 'أخرى'];
 const GENDERS = ['ذكر', 'أنثى'];
+const CIRC_SCOPES = ['وطني', 'دولي', 'محلي'];
+const CIRC_STATUSES = ['ساري', 'منفّذ', 'ملغى'];
+// الصورة: Data URL مضغوطة من المتصفح (jpeg/png/webp). حدود صارمة حتى لا تتضخم القاعدة
+const IMG_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/;
+const MAX_PHOTO = 150000, MAX_THUMB = 20000;
 
 /* ───────────── النماذج ───────────── */
 const S = mongoose.Schema;
@@ -66,6 +71,13 @@ const personSchema = new S({
   sourceInfo: { type: String, default: '', maxlength: 300 },
   reliability: { type: String, enum: RELIABILITY.concat(['']), default: '' },
   links: [{ personId: { type: String, maxlength: 40 }, relation: { type: String, maxlength: 60 }, _id: false }],
+  circulars: [{
+    no: { type: String, maxlength: 40 }, date: Date, issuer: { type: String, maxlength: 100 },
+    scope: { type: String, enum: CIRC_SCOPES, default: 'وطني' }, status: { type: String, enum: CIRC_STATUSES, default: 'ساري' },
+    charge: { type: String, maxlength: 200 }, note: { type: String, maxlength: 500 }, _id: false
+  }],
+  photo: { type: String, default: '' },
+  thumb: { type: String, default: '' },
   notes: { type: String, default: '', maxlength: 3000 },
   createdBy: String, createdByName: String,
   editedBy: String, editedByName: String, editedAt: Date, editCount: { type: Number, default: 0 },
@@ -133,7 +145,17 @@ function parsePerson(b) {
   const links = (Array.isArray(b.links) ? b.links : []).slice(0, 30)
     .map(l => ({ personId: str(l && l.personId, 40), relation: str(l && l.relation, 60) })).filter(l => l.personId);
   const status = oneOf(b.status, STATUSES, 'نشط');
-  return {
+  const circulars = [];
+  for (const c of (Array.isArray(b.circulars) ? b.circulars : []).slice(0, 10)) {
+    if (!c || typeof c !== 'object') continue;
+    const no = str(c.no, 40), cd = date(c.date, { min: '1990-01-01' });
+    const hasOther = c.date || c.issuer || c.charge || c.note;
+    if (!no) { if (hasOther) return { err: 'عدد (رقم) منشور التفتيش مطلوب' }; continue; }
+    if (cd.err) return { err: 'تاريخ منشور التفتيش غير صالح' };
+    circulars.push({ no, date: cd.value, issuer: str(c.issuer, 100), scope: oneOf(c.scope, CIRC_SCOPES, 'وطني'), status: oneOf(c.status, CIRC_STATUSES, 'ساري'), charge: str(c.charge, 200), note: long(c.note, 500) });
+  }
+  const activeCirc = circulars.some(c => c.status === 'ساري');
+  const out = {
     data: {
       firstName, lastName, alias: str(b.alias, 80), fatherName: str(b.fatherName, 60), motherName: str(b.motherName, 80),
       gender: oneOf(b.gender, GENDERS, ''), birthDate: bd.value, birthPlace: str(b.birthPlace, 80),
@@ -142,13 +164,23 @@ function parsePerson(b) {
       role: b.role, roleDetail: long(b.roleDetail, 300), networkName: str(b.networkName, 100),
       region: str(b.region, 80), zone: str(b.zone, 80), departurePoint: str(b.departurePoint, 120),
       status, danger: oneOf(b.danger, DANGERS, 'متوسط'),
-      wanted: b.wanted === true || b.wanted === 'true' || status === 'مبحوث عنه',
+      wanted: b.wanted === true || b.wanted === 'true' || status === 'مبحوث عنه' || activeCirc, circulars,
       caseNumber: str(b.caseNumber, 60), court: str(b.court, 100), arrestDate: ad.value,
       vehiclesUsed: long(b.vehiclesUsed, 300), accounts: long(b.accounts, 300),
       sourceInfo: long(b.sourceInfo, 300), reliability: oneOf(b.reliability, RELIABILITY, ''),
       links, notes: long(b.notes, 3000)
     }
   };
+  // الصورة: لا تُلمس إلا إذا أُرسل الحقل (photo === '' يعني الحذف)
+  if (Object.prototype.hasOwnProperty.call(b, 'photo')) {
+    if (b.photo === '' || b.photo == null) { out.data.photo = ''; out.data.thumb = ''; }
+    else if (typeof b.photo === 'string' && IMG_RE.test(b.photo) && b.photo.length <= MAX_PHOTO) {
+      const th = typeof b.thumb === 'string' && IMG_RE.test(b.thumb) && b.thumb.length <= MAX_THUMB ? b.thumb : '';
+      if (!th) return { err: 'الصورة المصغّرة غير صالحة' };
+      out.data.photo = b.photo; out.data.thumb = th;
+    } else return { err: 'الصورة غير صالحة أو كبيرة جداً' };
+  }
+  return out;
 }
 
 function parseOperation(b) {
@@ -190,15 +222,25 @@ async function createWithNo(Model, field, prefix, data) {
 }
 
 /* ───────────── المسارات ───────────── */
-router.get('/meta', (req, res) => res.json({ version: SERVER_VERSION, roles: ROLES, statuses: STATUSES, dangers: DANGERS, reliability: RELIABILITY, outcomes: OUTCOMES, canWrite: canWrite(req), canDelete: canDelete(req), privileged: isPrivileged(req), region: (req.user && req.user.region) || '' }));
+router.get('/meta', (req, res) => res.json({ version: SERVER_VERSION, circScopes: CIRC_SCOPES, circStatuses: CIRC_STATUSES, roles: ROLES, statuses: STATUSES, dangers: DANGERS, reliability: RELIABILITY, outcomes: OUTCOMES, canWrite: canWrite(req), canDelete: canDelete(req), privileged: isPrivileged(req), region: (req.user && req.user.region) || '' }));
 
 router.get('/persons', async (req, res) => {
   try {
     const q = Object.assign({}, scope(req));
     ['role', 'status', 'danger', 'region'].forEach(k => { if (typeof req.query[k] === 'string' && req.query[k]) q[k] = req.query[k]; });
     if (!isPrivileged(req) && req.user && req.user.region) q.region = req.user.region;
-    res.json(await Person.find(q).select('-history').sort({ createdAt: -1 }).limit(5000).lean());
+    res.json(await Person.find(q).select('-history -photo').sort({ createdAt: -1 }).limit(5000).lean());
   } catch (e) { fail(res, e, 'persons list'); }
+});
+
+// البطاقة الكاملة (مع الصورة بدقتها الأعلى)
+router.get('/persons/:id', async (req, res) => {
+  try {
+    if (!isOid(req.params.id)) return res.status(400).json({ error: 'معرّف غير صالح' });
+    const doc = await Person.findOne({ _id: req.params.id }).select('-history').lean();
+    if (!doc || !inScope(req, doc)) return res.status(404).json({ error: 'السجل غير موجود' });
+    res.json(doc);
+  } catch (e) { fail(res, e, 'person get'); }
 });
 
 router.post('/persons', csrf, async (req, res) => {
@@ -312,4 +354,4 @@ module.exports = function (app, middlewares) {
   app.use('/api/guidance', authenticateAccessToken, router);
   console.log('✅ [GUIDANCE] ' + SERVER_VERSION + ' loaded');
 };
-module.exports._test = { parsePerson, parseOperation, ROLES, STATUSES, DANGERS, OUTCOMES };
+module.exports._test = { parsePerson, parseOperation, ROLES, STATUSES, DANGERS, OUTCOMES, CIRC_SCOPES, CIRC_STATUSES };
