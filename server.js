@@ -2811,13 +2811,13 @@ function formatMaintenance(log) {
     // ─────────────────────────────────────────────
     app.get('/api/guidance/meta', authenticateAccessToken, async (req, res) => {
         try {
-            if (!Migrant) {
-                return res.status(503).json({
-                    success: false,
-                    error: 'وحدة الإرشاد البحري غير مُفعّلة — Migrant model مفقود'
-                });
-            }
-
+            
+if (typeof Migrant === 'undefined' || !Migrant) {
+    return res.status(503).json({
+        success: false,
+        error: 'وحدة الإرشاد البحري غير مُفعّلة — Migrant model مفقود'
+    });
+}
             const [total, byRisk, byStatus, byRole] = await Promise.all([
                 Migrant.countDocuments(),
                 Migrant.aggregate([{ $group: { _id: '$riskLevel', count: { $sum: 1 } } }]),
