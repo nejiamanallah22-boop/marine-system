@@ -1,5 +1,5 @@
 // ============================================================
-// 📦 models/index.js - v2.9 (SAFE + Vehicle + Driver)
+// 📦 models/index.js - v3.0 (SAFE + Vehicle + Driver + Migrant + Guidance)
 // ============================================================
 
 console.log('');
@@ -23,15 +23,17 @@ function tryLoad(name, path, required = true) {
     }
 }
 
-// ✅ الموديلات المطلوبة (يجب أن تُحمّل بنجاح)
+// ✅ الموديلات المطلوبة
 let Vessel, User, Ticket, Log, Maintenance, Note;
 
 // ✅ الموديلات الاختيارية
 let Vehicle, Driver, Notification, UserSettings, SystemLogo;
+let Migrant;        // ← جديد: سجل المهاجرين
+let GuidancePerson, GuidanceOperation;  // ← جديد: الإرشاد البحري (إن وُجد)
 
 try {
     // ============================================================
-    // 🔴 المطلوبة — إذا فشل أي واحد → السيرفر يتوقف
+    // 🔴 المطلوبة
     // ============================================================
     Vessel      = tryLoad('Vessel', './Vessel', true);
     User        = tryLoad('User', './User', true);
@@ -41,13 +43,40 @@ try {
     Note        = tryLoad('Note', './Note', true);
 
     // ============================================================
-    // 🟢 الاختيارية — إذا فشل أي واحد → يتجاهله
+    // 🟢 الاختيارية
     // ============================================================
     Vehicle      = tryLoad('Vehicle', './Vehicle', false);
     Driver       = tryLoad('Driver', './Driver', false);
     Notification = tryLoad('Notification', './Notification', false);
     UserSettings = tryLoad('UserSettings', './UserSettings', false);
     SystemLogo   = tryLoad('SystemLogo', './SystemLogo', false);
+
+    // ============================================================
+    // 👤 Migrant — سجل المهاجرين / شبكات التهريب
+    // ============================================================
+    Migrant = tryLoad('Migrant', './Migrant', false);
+
+    // ============================================================
+    // ⚓ Guidance — الإرشاد البحري (ملفان منفصلان أو ملف واحد)
+    // ============================================================
+    try {
+        const guidance = require('./Guidance');
+        if (guidance && guidance.Person && guidance.Operation) {
+            GuidancePerson    = guidance.Person;
+            GuidanceOperation = guidance.Operation;
+            console.log('✅ [MODELS] Guidance (Person + Operation)');
+        } else if (guidance && guidance.Person) {
+            GuidancePerson = guidance.Person;
+            console.log('✅ [MODELS] GuidancePerson');
+        } else if (guidance && guidance.Operation) {
+            GuidanceOperation = guidance.Operation;
+            console.log('✅ [MODELS] GuidanceOperation');
+        }
+    } catch (e) {
+        // جرّب ملفين منفصلين
+        GuidancePerson    = tryLoad('GuidancePerson',    './GuidancePerson',    false);
+        GuidanceOperation = tryLoad('GuidanceOperation', './GuidanceOperation', false);
+    }
 
     console.log('📦 [MODELS] ✅ جميع الموديلات تم تحميلها بنجاح');
     console.log('📦 ============================================');
@@ -64,7 +93,7 @@ try {
 }
 
 // ============================================================
-// ✅ التحقق النهائي — فقط من المطلوبة
+// ✅ التحقق النهائي
 // ============================================================
 if (!Vessel)      throw new Error('❌ Model "Vessel" is not loaded');
 if (!User)        throw new Error('❌ Model "User" is not loaded');
@@ -85,6 +114,9 @@ console.log(`   👨‍✈️ Driver: ${Driver ? '✅' : '❌'} (optional)`);
 console.log(`   🔔 Notification: ${Notification ? '✅' : '❌'} (optional)`);
 console.log(`   ⚙️  UserSettings: ${UserSettings ? '✅' : '❌'} (optional)`);
 console.log(`   🖼️  SystemLogo: ${SystemLogo ? '✅' : '❌'} (optional)`);
+console.log(`   👤 Migrant: ${Migrant ? '✅' : '❌'} (optional)`);
+console.log(`   ⚓ GuidancePerson: ${GuidancePerson ? '✅' : '❌'} (optional)`);
+console.log(`   ⚓ GuidanceOperation: ${GuidanceOperation ? '✅' : '❌'} (optional)`);
 console.log('');
 
 module.exports = {
@@ -98,5 +130,8 @@ module.exports = {
     Driver,
     Notification,
     UserSettings,
-    SystemLogo
+    SystemLogo,
+    Migrant,
+    GuidancePerson,
+    GuidanceOperation
 };
