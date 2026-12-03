@@ -20,21 +20,18 @@ const csrf = (req, res, next) => csrfProtection(req, res, next);
 
 /* ── سجل الصفحات: أضف هنا أي صفحة جديدة ── */
 const PAGES = [
-  { key: 'dashboard',   label: 'لوحة التحكم',        path: '/pages/dashboard.html',         restricted: false },
-  { key: 'fleet',       label: 'الأسطول البحري',     path: '/pages/fleet.html',             restricted: false },
-  { key: 'vehicles',    label: 'الوسائل البرية',     path: '/pages/vehicles.html',          restricted: false },
-  { key: 'efficiency',  label: 'الجاهزية',           path: '/pages/efficiency.html',        restricted: false },
-  { key: 'maintenance', label: 'الصيانة',            path: '/pages/maintenance.html',       restricted: false },
-  { key: 'logs',        label: 'سجلات الصيانة',      path: '/pages/logs.html',              restricted: false },
-  { key: 'notes',       label: 'Note Verbale',       path: '/pages/notes.html',             restricted: false },
-  { key: 'monitoring',  label: 'المراقبة الشاملة',   path: '/pages/monitoring.html',        restricted: false },
-  { key: 'support',     label: 'الدعم',              path: '/pages/support.html',           restricted: false },
-  { key: 'ai',          label: 'المساعد الذكي',      path: '/pages/ai.html',                restricted: false },
-  { key: 'supplies',    label: 'التجهيز',            path: '/pages/supplies.html',          restricted: false },
-  { key: 'fuel',        label: 'المحروقات',          path: '/pages/fuel.html',              restricted: false },
-  { key: 'crew',        label: 'الطاقم',             path: '/pages/crew.html',              restricted: false },
-  { key: 'drivers',     label: 'سائقو الوسائل البرية', path: '/pages/drivers.html',         restricted: false },
-  { key: 'guidance',    label: 'الإرشاد البحري',     path: '/pages/maritime-guidance.html', restricted: true  }
+  { key: 'dashboard',    label: 'لوحة التحكم',        path: '/pages/dashboard.html',         restricted: false },
+  { key: 'fleet',        label: 'الأسطول البحري',     path: '/pages/fleet.html',             restricted: false },
+  { key: 'vehicles',     label: 'الوسائل البرية',     path: '/pages/vehicles.html',          restricted: false },
+  { key: 'maintenance',  label: 'الصيانة',            path: '/pages/maintenance.html',       restricted: false },
+  { key: 'efficiency',   label: 'الجاهزية',           path: '/pages/efficiency.html',        restricted: false },
+  { key: 'support',      label: 'الدعم',              path: '/pages/support.html',           restricted: false },
+  { key: 'notes',        label: 'Note Verbale',       path: '/pages/notes.html',             restricted: false },
+  { key: 'logs',         label: 'سجلات الصيانة',      path: '/pages/logs.html',              restricted: false },
+  { key: 'activity',     label: 'سجل النشاطات',       path: '/pages/activity.html',          restricted: false },
+  { key: 'ai-assistant', label: 'المساعد الذكي',      path: '/pages/ai-assistant.html',      restricted: false },
+  { key: 'supplies',     label: 'التجهيز',            path: '/pages/supplies.html',          restricted: false },
+  { key: 'guidance',     label: 'الإرشاد البحري',     path: '/pages/maritime-guidance.html', restricted: true  }
 ];
 const KEYS = PAGES.map(p => p.key);
 
