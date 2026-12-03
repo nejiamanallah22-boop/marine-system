@@ -1,0 +1,288 @@
+'use strict';
+/**
+ * routes/supplies.js — التجهيز: مخزون المواد المكتبية والمستلزمات (ورق، أقلام، حبر، أظرف…)
+ *
+ *  GET  /api/supplies/meta · /stats · /items · /moves
+ *  POST /api/supplies/items · /items/:id/move · /issue (صرف عدّة مواد بوصل واحد) · /seed
+ *  PUT  /api/supplies/items/:id      DELETE /api/supplies/items/:id
+ *
+ * الكميات لا تُعدَّل إلا عبر الحركات (وارد / صادر / تسوية) فيبقى لكل تغيير أثر في السجل.
+ * القراءة: كل مستخدم له صفحة «التجهيز» · الكتابة admin/manager/editor/maintenance_unit · الحذف admin/manager.
+ * التسجيل في server.js (بعد access):
+ *     require('./routes/supplies')(app, { authenticateAccessToken, csrfProtection, normalizeRole, addSystemLog });
+ */
+const express = require('express');
+const mongoose = require('mongoose');
+const router = express.Router();
+
+let authenticateAccessToken, csrfProtection, normalizeRole = r => String(r || ''), addLog = async () => {};
+let appRef = null;
+const csrf = (req, res, next) => csrfProtection(req, res, next);
+const SERVER_VERSION = 'supplies-v1';
+
+const WRITE_ROLES = ['admin', 'manager', 'editor', 'maintenance_unit'];
+const DELETE_ROLES = ['admin', 'manager'];
+const roleOf = req => normalizeRole(req.user && req.user.role);
+const canWrite = req => WRITE_ROLES.includes(roleOf(req));
+const canDelete = req => DELETE_ROLES.includes(roleOf(req));
+
+const CATEGORIES = ['الورق', 'الأقلام والكتابة', 'الطباعة والحبر', 'التدبيس والتثبيت', 'الأدوات المكتبية', 'الأظرف', 'الملفات والحفظ', 'أخرى'];
+const UNITS = ['قطعة', 'علبة', 'رزمة', 'كرتونة', 'لفّة', 'خرطوشة', 'زوج', 'دفتر', 'لتر'];
+const MOVE_TYPES = ['وارد', 'صادر', 'تسوية'];
+
+/* مواد جاهزة للإضافة بضغطة واحدة: [الاسم، الصنف، النوع/المقاس، الوحدة، الحدّ الأدنى] */
+const DEFAULTS = [
+  ['ورق طباعة A4 (500 ورقة)', 'الورق', 'A4', 'رزمة', 10], ['ورق طباعة A3', 'الورق', 'A3', 'رزمة', 3], ['ورق مقوّى', 'الورق', '', 'رزمة', 2], ['ورق ملوّن', 'الورق', '', 'رزمة', 2], ['دفتر مراسلات', 'الورق', '', 'دفتر', 10],
+  ['قلم حبر جاف', 'الأقلام والكتابة', 'أزرق', 'قطعة', 50], ['قلم حبر جاف', 'الأقلام والكتابة', 'أحمر', 'قطعة', 20], ['قلم حبر جاف', 'الأقلام والكتابة', 'أسود', 'قطعة', 30],
+  ['قلم رصاص', 'الأقلام والكتابة', '', 'قطعة', 30], ['قلم تحديد (فلوماستر)', 'الأقلام والكتابة', '', 'قطعة', 20], ['ممحاة', 'الأقلام والكتابة', '', 'قطعة', 20], ['مبراة', 'الأقلام والكتابة', '', 'قطعة', 10], ['سائل مصحّح', 'الأقلام والكتابة', '', 'قطعة', 5],
+  ['حبر طابعة (خرطوشة)', 'الطباعة والحبر', 'أسود', 'خرطوشة', 4], ['حبر طابعة (خرطوشة)', 'الطباعة والحبر', 'ملوّن', 'خرطوشة', 3], ['تونر طابعة ليزر', 'الطباعة والحبر', 'أسود', 'قطعة', 3], ['أسطوانة طابعة', 'الطباعة والحبر', '', 'قطعة', 2],
+  ['دبّاسة (قرافاز)', 'التدبيس والتثبيت', '', 'قطعة', 5], ['أسلاك تدبيس (أقراف)', 'التدبيس والتثبيت', '', 'علبة', 20], ['مشابك أوراق', 'التدبيس والتثبيت', '', 'علبة', 10], ['مثقّب أوراق', 'التدبيس والتثبيت', '', 'قطعة', 3], ['ملقط أوراق', 'التدبيس والتثبيت', '', 'علبة', 5],
+  ['مسطرة 30 سم', 'الأدوات المكتبية', '', 'قطعة', 10], ['مقص', 'الأدوات المكتبية', '', 'قطعة', 5], ['شريط لاصق', 'الأدوات المكتبية', '', 'لفّة', 20], ['صمغ', 'الأدوات المكتبية', '', 'قطعة', 10], ['ختّام / وسادة حبر', 'الأدوات المكتبية', '', 'قطعة', 3],
+  ['ظرف', 'الأظرف', 'كبير', 'علبة', 5], ['ظرف', 'الأظرف', 'متوسط', 'علبة', 5], ['ظرف', 'الأظرف', 'صغير', 'علبة', 5],
+  ['ملف بلاستيكي', 'الملفات والحفظ', '', 'قطعة', 50], ['حافظة أرشيف (Classeur)', 'الملفات والحفظ', '', 'قطعة', 10], ['علبة أرشيف', 'الملفات والحفظ', '', 'قطعة', 10]
+];
+
+const itemSchema = new mongoose.Schema({
+  code: { type: String, unique: true, index: true },
+  name: { type: String, required: true, maxlength: 120 },
+  category: { type: String, default: 'أخرى', maxlength: 60 },
+  variant: { type: String, default: '', maxlength: 60 },
+  unit: { type: String, default: 'قطعة', maxlength: 30 },
+  qty: { type: Number, default: 0, min: 0 },
+  minQty: { type: Number, default: 0, min: 0 },
+  location: { type: String, default: '', maxlength: 100 },
+  supplier: { type: String, default: '', maxlength: 120 },
+  note: { type: String, default: '', maxlength: 300 },
+  createdBy: String, updatedBy: String
+}, { timestamps: true, collection: 'supply_items' });
+
+const moveSchema = new mongoose.Schema({
+  item: { type: mongoose.Schema.Types.ObjectId, index: true },
+  itemCode: String, itemName: String, itemUnit: String,
+  type: { type: String, enum: MOVE_TYPES, index: true },
+  qty: Number, qtyBefore: Number, qtyAfter: Number,
+  recipient: { type: String, default: '', maxlength: 150 },
+  docNo: { type: String, default: '', maxlength: 60 },
+  date: { type: Date, default: Date.now, index: true },
+  note: { type: String, default: '', maxlength: 300 },
+  by: String, byId: String
+}, { timestamps: true, collection: 'supply_moves' });
+
+const Item = mongoose.models.SupplyItem || mongoose.model('SupplyItem', itemSchema);
+const Move = mongoose.models.SupplyMove || mongoose.model('SupplyMove', moveSchema);
+
+/* ───────────── مساعدات ───────────── */
+const str = (v, n) => String(v == null ? '' : v).replace(/[<>]/g, '').trim().slice(0, n);
+const num = (v, max = 1e7) => { const x = Number(v); return Number.isFinite(x) ? Math.min(Math.max(x, 0), max) : NaN; };
+const isOid = id => /^[a-f0-9]{24}$/i.test(String(id));
+const fail = (res, err, where) => { console.error('❌ [SUPPLIES] ' + where + ':', err && err.message); res.status(500).json({ error: 'خطأ في الخادم' }); };
+const esc = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const parseDate = v => { if (!v) return new Date(); const d = new Date(v); return isNaN(d) || d.getFullYear() < 2000 || d > new Date(Date.now() + 864e5 * 2) ? null : d; };
+const logAct = (req, action, resource, id, name, details) => addLog({
+  userId: req.user && req.user.id, userName: req.user && req.user.name, action, resource, resourceId: String(id),
+  resourceName: name, status: 'success', ip: req.ip, requestId: req.requestId, details
+}).catch(() => {});
+
+async function nextCode() {
+  const last = await Item.findOne().sort({ code: -1 }).select('code').lean();
+  const n = last && /^TJ-(\d+)$/.exec(last.code) ? parseInt(RegExp.$1, 10) : 0;
+  return 'TJ-' + String(n + 1).padStart(4, '0');
+}
+async function createItem(req, d) {
+  for (let i = 0; i < 5; i++) {
+    try { return await Item.create({ ...d, code: await nextCode(), createdBy: req.user.name || req.user.username }); }
+    catch (e) { if (!(e && e.code === 11000)) throw e; }
+  }
+  throw new Error('code generation failed');
+}
+const byUser = req => (req.user && (req.user.name || req.user.username)) || '';
+
+/* ───────────── حماية الصفحة ───────────── */
+router.use(async (req, res, next) => {
+  try {
+    const pa = appRef && appRef.locals && appRef.locals.pageAccess;
+    if (!pa || await pa.canAccessPage(req.user, 'supplies')) return next();
+    return res.status(403).json({ error: 'ليس لديك صلاحية الوصول إلى صفحة التجهيز', code: 'PAGE_DENIED' });
+  } catch (e) { return res.status(500).json({ error: 'خطأ في التحقق من الصلاحية' }); }
+});
+
+router.get('/meta', (req, res) => res.json({
+  version: SERVER_VERSION, categories: CATEGORIES, units: UNITS, moveTypes: MOVE_TYPES, canWrite: canWrite(req), canDelete: canDelete(req),
+  defaultsCount: DEFAULTS.length
+}));
+
+/* ───────────── المواد ───────────── */
+router.get('/items', async (req, res) => {
+  try {
+    const q = {};
+    if (req.query.category) q.category = str(req.query.category, 60);
+    if (req.query.q) { const r = new RegExp(esc(str(req.query.q, 60)), 'i'); q.$or = [{ name: r }, { variant: r }, { code: r }, { location: r }]; }
+    let list = await Item.find(q).sort({ category: 1, name: 1, variant: 1 }).limit(2000).lean();
+    const st = req.query.status;
+    if (st === 'out') list = list.filter(i => i.qty <= 0);
+    else if (st === 'low') list = list.filter(i => i.qty > 0 && i.qty <= i.minQty);
+    else if (st === 'ok') list = list.filter(i => i.qty > i.minQty);
+    res.json(list);
+  } catch (e) { fail(res, e, 'items list'); }
+});
+
+function parseItem(b) {
+  const name = str(b.name, 120); if (!name) return { err: 'اسم المادة مطلوب' };
+  const minQty = b.minQty === undefined || b.minQty === '' ? 0 : num(b.minQty); if (Number.isNaN(minQty)) return { err: 'الحدّ الأدنى غير صالح' };
+  return { data: { name, category: CATEGORIES.includes(b.category) ? b.category : 'أخرى', variant: str(b.variant, 60), unit: str(b.unit, 30) || 'قطعة', minQty, location: str(b.location, 100), supplier: str(b.supplier, 120), note: str(b.note, 300) } };
+}
+
+router.post('/items', csrf, async (req, res) => {
+  try {
+    if (!canWrite(req)) return res.status(403).json({ error: 'ليس لديك صلاحية الإضافة' });
+    const p = parseItem(req.body || {}); if (p.err) return res.status(400).json({ error: p.err });
+    const open = (req.body.qty === undefined || req.body.qty === '') ? 0 : num(req.body.qty); if (Number.isNaN(open)) return res.status(400).json({ error: 'الكمية غير صالحة' });
+    const dup = await Item.findOne({ name: p.data.name, variant: p.data.variant }).lean();
+    if (dup) return res.status(409).json({ error: 'هذه المادة موجودة مسبقاً (' + dup.code + ')' });
+    const doc = await createItem(req, { ...p.data, qty: open });
+    if (open > 0) await Move.create({ item: doc._id, itemCode: doc.code, itemName: doc.name + (doc.variant ? ' — ' + doc.variant : ''), itemUnit: doc.unit, type: 'وارد', qty: open, qtyBefore: 0, qtyAfter: open, note: 'رصيد افتتاحي', by: byUser(req), byId: req.user.id });
+    await logAct(req, 'create', 'supply-item', doc._id, doc.code + ' ' + doc.name);
+    res.status(201).json({ ok: true, id: doc._id, code: doc.code });
+  } catch (e) { fail(res, e, 'item create'); }
+});
+
+router.put('/items/:id', csrf, async (req, res) => {
+  try {
+    if (!canWrite(req)) return res.status(403).json({ error: 'ليس لديك صلاحية التعديل' });
+    if (!isOid(req.params.id)) return res.status(400).json({ error: 'معرّف غير صالح' });
+    const p = parseItem(req.body || {}); if (p.err) return res.status(400).json({ error: p.err });
+    const dup = await Item.findOne({ name: p.data.name, variant: p.data.variant, _id: { $ne: req.params.id } }).lean();
+    if (dup) return res.status(409).json({ error: 'توجد مادة بنفس الاسم والنوع (' + dup.code + ')' });
+    const doc = await Item.findByIdAndUpdate(req.params.id, { ...p.data, updatedBy: byUser(req) }, { new: true });
+    if (!doc) return res.status(404).json({ error: 'المادة غير موجودة' });
+    await logAct(req, 'update', 'supply-item', doc._id, doc.code + ' ' + doc.name);
+    res.json({ ok: true });
+  } catch (e) { fail(res, e, 'item update'); }
+});
+
+router.delete('/items/:id', csrf, async (req, res) => {
+  try {
+    if (!canDelete(req)) return res.status(403).json({ error: 'الحذف للمسؤول والمدير فقط' });
+    if (!isOid(req.params.id)) return res.status(400).json({ error: 'معرّف غير صالح' });
+    const doc = await Item.findByIdAndDelete(req.params.id);
+    if (!doc) return res.status(404).json({ error: 'المادة غير موجودة' });
+    await logAct(req, 'delete', 'supply-item', doc._id, doc.code + ' ' + doc.name, { qty: doc.qty });
+    res.json({ ok: true });
+  } catch (e) { fail(res, e, 'item delete'); }
+});
+
+/* ───────────── الحركات ───────────── */
+async function applyMove(req, item, type, qty, extra) {
+  let upd;
+  if (type === 'وارد') upd = await Item.findOneAndUpdate({ _id: item._id }, { $inc: { qty }, $set: { updatedBy: byUser(req) } }, { new: true });
+  else if (type === 'صادر') upd = await Item.findOneAndUpdate({ _id: item._id, qty: { $gte: qty } }, { $inc: { qty: -qty }, $set: { updatedBy: byUser(req) } }, { new: true });
+  else upd = await Item.findOneAndUpdate({ _id: item._id }, { $set: { qty, updatedBy: byUser(req) } }, { new: false });
+  if (!upd) return null;
+  let before, after;
+  if (type === 'وارد') { after = upd.qty; before = after - qty; }
+  else if (type === 'صادر') { after = upd.qty; before = after + qty; }
+  else { before = upd.qty; after = qty; }
+  const mv = await Move.create({
+    item: item._id, itemCode: item.code, itemName: item.name + (item.variant ? ' — ' + item.variant : ''), itemUnit: item.unit, type,
+    qty: type === 'تسوية' ? Math.abs(after - before) : qty, qtyBefore: before, qtyAfter: after, ...extra, by: byUser(req), byId: req.user.id
+  });
+  return { move: mv, qtyAfter: after };
+}
+
+router.post('/items/:id/move', csrf, async (req, res) => {
+  try {
+    if (!canWrite(req)) return res.status(403).json({ error: 'ليس لديك صلاحية تسجيل الحركات' });
+    if (!isOid(req.params.id)) return res.status(400).json({ error: 'معرّف غير صالح' });
+    const b = req.body || {}; const type = b.type;
+    if (!MOVE_TYPES.includes(type)) return res.status(400).json({ error: 'نوع الحركة غير صالح' });
+    const qty = num(b.qty); if (Number.isNaN(qty) || (type !== 'تسوية' && qty <= 0)) return res.status(400).json({ error: 'الكمية غير صالحة' });
+    const date = parseDate(b.date); if (!date) return res.status(400).json({ error: 'التاريخ غير صالح' });
+    if (type === 'صادر' && !str(b.recipient, 150)) return res.status(400).json({ error: 'الجهة المستفيدة مطلوبة عند الصرف' });
+    const item = await Item.findById(req.params.id).lean(); if (!item) return res.status(404).json({ error: 'المادة غير موجودة' });
+    const r = await applyMove(req, item, type, qty, { recipient: str(b.recipient, 150), docNo: str(b.docNo, 60), date, note: str(b.note, 300) });
+    if (!r) return res.status(409).json({ error: 'الكمية المطلوبة أكبر من الرصيد المتوفر' });
+    await logAct(req, 'move', 'supply-item', item._id, item.code + ' ' + item.name, { type, qty, after: r.qtyAfter });
+    res.status(201).json({ ok: true, qty: r.qtyAfter, moveId: r.move._id });
+  } catch (e) { fail(res, e, 'item move'); }
+});
+
+/* صرف عدّة مواد بوصل واحد لجهة مستفيدة */
+router.post('/issue', csrf, async (req, res) => {
+  const done = [];
+  try {
+    if (!canWrite(req)) return res.status(403).json({ error: 'ليس لديك صلاحية الصرف' });
+    const b = req.body || {};
+    const recipient = str(b.recipient, 150); if (!recipient) return res.status(400).json({ error: 'الجهة المستفيدة مطلوبة' });
+    const date = parseDate(b.date); if (!date) return res.status(400).json({ error: 'التاريخ غير صالح' });
+    const lines = (Array.isArray(b.lines) ? b.lines : []).slice(0, 60).filter(l => l && isOid(l.itemId) && num(l.qty) > 0);
+    if (!lines.length) return res.status(400).json({ error: 'أضف مادة واحدة على الأقل' });
+    const ids = lines.map(l => l.itemId); if (new Set(ids).size !== ids.length) return res.status(400).json({ error: 'مادة مكرّرة في الوصل' });
+    const items = await Item.find({ _id: { $in: ids } }).lean(); const map = new Map(items.map(i => [String(i._id), i]));
+    for (const l of lines) { const it = map.get(String(l.itemId)); if (!it) return res.status(404).json({ error: 'مادة غير موجودة' }); if (it.qty < num(l.qty)) return res.status(409).json({ error: 'الرصيد غير كافٍ: ' + it.name + (it.variant ? ' — ' + it.variant : '') + ' (المتوفر ' + it.qty + ')' }); }
+    const docNo = str(b.docNo, 60) || ('ص-' + String(date.getFullYear()).slice(2) + '-' + Date.now().toString().slice(-6));
+    for (const l of lines) {
+      const it = map.get(String(l.itemId));
+      const r = await applyMove(req, it, 'صادر', num(l.qty), { recipient, docNo, date, note: str(b.note, 300) });
+      if (!r) throw Object.assign(new Error('stock changed'), { stock: it.name });
+      done.push({ it, qty: num(l.qty), mv: r.move._id });
+    }
+    await logAct(req, 'issue', 'supply-issue', docNo, docNo + ' → ' + recipient, { lines: done.length });
+    res.status(201).json({ ok: true, docNo, count: done.length });
+  } catch (e) {
+    for (const d of done) { await Item.updateOne({ _id: d.it._id }, { $inc: { qty: d.qty } }).catch(() => {}); await Move.deleteOne({ _id: d.mv }).catch(() => {}); }
+    if (e && e.stock) return res.status(409).json({ error: 'تغيّر الرصيد أثناء العملية: ' + e.stock + ' — أعد المحاولة' });
+    fail(res, e, 'issue');
+  }
+});
+
+router.get('/moves', async (req, res) => {
+  try {
+    const q = {};
+    if (isOid(req.query.item)) q.item = req.query.item;
+    if (MOVE_TYPES.includes(req.query.type)) q.type = req.query.type;
+    if (req.query.from || req.query.to) { q.date = {}; if (req.query.from) q.date.$gte = new Date(req.query.from); if (req.query.to) { const t = new Date(req.query.to); t.setHours(23, 59, 59, 999); q.date.$lte = t; } }
+    if (req.query.q) { const r = new RegExp(esc(str(req.query.q, 60)), 'i'); q.$or = [{ itemName: r }, { recipient: r }, { docNo: r }, { itemCode: r }]; }
+    res.json(await Move.find(q).sort({ date: -1, createdAt: -1 }).limit(Math.min(parseInt(req.query.limit, 10) || 500, 2000)).lean());
+  } catch (e) { fail(res, e, 'moves list'); }
+});
+
+router.get('/stats', async (req, res) => {
+  try {
+    const items = await Item.find().select('category qty minQty').lean();
+    const m0 = new Date(); m0.setDate(1); m0.setHours(0, 0, 0, 0);
+    const mv = await Move.find({ date: { $gte: m0 } }).select('type qty itemName').lean();
+    const issued = {}; mv.filter(x => x.type === 'صادر').forEach(x => { issued[x.itemName] = (issued[x.itemName] || 0) + x.qty; });
+    const byCat = {}; items.forEach(i => { byCat[i.category] = (byCat[i.category] || 0) + 1; });
+    res.json({
+      items: items.length, out: items.filter(i => i.qty <= 0).length, low: items.filter(i => i.qty > 0 && i.qty <= i.minQty).length,
+      movesMonth: mv.length, issuedMonth: mv.filter(x => x.type === 'صادر').length, receivedMonth: mv.filter(x => x.type === 'وارد').length,
+      top: Object.keys(issued).map(k => ({ name: k, qty: issued[k] })).sort((a, b) => b.qty - a.qty).slice(0, 8),
+      byCategory: Object.keys(byCat).map(k => ({ name: k, n: byCat[k] }))
+    });
+  } catch (e) { fail(res, e, 'stats'); }
+});
+
+/* إضافة المواد الجاهزة (بكمية صفر) — تتجاوز الموجود منها */
+router.post('/seed', csrf, async (req, res) => {
+  try {
+    if (!canWrite(req)) return res.status(403).json({ error: 'ليس لديك صلاحية الإضافة' });
+    let added = 0;
+    for (const [name, category, variant, unit, minQty] of DEFAULTS) {
+      if (await Item.findOne({ name, variant }).lean()) continue;
+      await createItem(req, { name, category, variant, unit, minQty, qty: 0 }); added++;
+    }
+    await logAct(req, 'create', 'supply-seed', 'seed', 'المواد الجاهزة', { added });
+    res.json({ ok: true, added });
+  } catch (e) { fail(res, e, 'seed'); }
+});
+
+module.exports = function (app, mw) {
+  appRef = app;
+  authenticateAccessToken = mw.authenticateAccessToken;
+  csrfProtection = mw.csrfProtection;
+  if (typeof mw.normalizeRole === 'function') normalizeRole = mw.normalizeRole;
+  if (typeof mw.addSystemLog === 'function') addLog = mw.addSystemLog;
+  app.use('/api/supplies', authenticateAccessToken, router);
+  console.log('✅ [SUPPLIES] ' + SERVER_VERSION + ' loaded');
+};
+module.exports._test = { DEFAULTS, CATEGORIES, parseItem };
