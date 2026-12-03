@@ -1212,6 +1212,7 @@ textarea.fc{resize:vertical;min-height:70px;line-height:1.6}
       meta = m;
       if (m.roles) ROLES = m.roles; if (m.statuses) STATUSES = m.statuses; if (m.dangers) DANGERS = m.dangers; if (m.priors) PRIORS = m.priors; if (m.priorStatuses) PRIOR_ST = m.priorStatuses; if (m.reliability) RELIAB = m.reliability; if (m.outcomes) OUTCOMES = m.outcomes; if (m.circScopes) CIRC_SCOPES = m.circScopes; if (m.circStatuses) CIRC_STATUSES = m.circStatuses;
     } catch (e) {
+      if (e.status === 403) { var g = $('#authGate'); g.querySelector('h2').textContent = 'غير مصرّح لك بدخول هذه الصفحة'; g.querySelector('p').textContent = 'صفحة الإرشاد البحري محمية. اطلب من مسؤول النظام منحك الصلاحية من «إدارة المستخدمين».'; g.classList.add('on'); return; }
       if (e.status === 404) { toast('⚠️ مسارات الإرشاد البحري غير مفعّلة على السيرفر: ارفع routes/guidance.js وسجّله في server.js', 'error'); }
     }
     $('#p_role').innerHTML = opts(ROLES); $('#p_danger').innerHTML = opts(DANGERS); $('#p_status').innerHTML = opts(STATUSES); $('#p_reliab').innerHTML = opts(RELIAB, '—');
