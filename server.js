@@ -3676,6 +3676,17 @@ app.put('/api/vessels/:id', authenticateAccessToken, requirePermission('vessels:
     } catch (e) {
         console.error('❌ [FUEL] Failed to load:', e.message);
     }
+    // 🔐 PAGE ACCESS — صلاحيات الصفحات لكل مستخدم (يجب أن يسبق GUIDANCE)
+    try {
+        require('./routes/access')(app, {
+            authenticateAccessToken,
+            csrfProtection,
+            normalizeRole,
+            addSystemLog
+        });
+    } catch (e) {
+        console.error('❌ [ACCESS] Failed to load:', e.message);
+    }
     // 🧭 GUIDANCE ROUTES — الإرشاد البحري
     try {
         require('./routes/guidance')(app, {
@@ -3684,10 +3695,13 @@ app.put('/api/vessels/:id', authenticateAccessToken, requirePermission('vessels:
             normalizeRole,
             addSystemLog
         });
+        app.set('guidance-mounted', true);
         console.log('✅ [GUIDANCE] Routes registered');
     } catch (e) {
         console.error('❌ [GUIDANCE] Failed to load:', e.message);
     }
+    // 🔎 اختبار سريع بلا سجلات: افتح /api/guidance-build في المتصفح
+    app.get('/api/guidance-build', (req, res) => res.json({ build: 'G-2026-12-02', guidanceMounted: !!app.get('guidance-mounted') }));
     // ============ AI + IMPORT ============
     aiAndImportRoutes(app, {
         User, Vessel, Maintenance, Notification,
@@ -4172,7 +4186,7 @@ const CLARITY_SCRIPT = `
 <\/script>`;
     const USER_BADGE_CSS = `
 <style id="user-info-badge-style">
-#user-info-badge{position:fixed!important;top:42px!important;left:20px!important;display:none;align-items:center!important;gap:10px!important;padding:8px 14px!important;background:rgba(6,9,17,0.88)!important;backdrop-filter:blur(14px)!important;border:1px solid rgba(230,179,30,0.3)!important;border-radius:12px!important;font-family:'Cairo','Segoe UI',Tahoma,sans-serif!important;z-index:9998!important;pointer-events:none!important;user-select:none!important;box-shadow:0 6px 24px rgba(0,0,0,0.45)!important;direction:rtl!important;max-width:360px!important;}
+#user-info-badge{position:fixed!important;top:auto!important;bottom:12px!important;left:12px!important;opacity:.92!important;display:none;align-items:center!important;gap:10px!important;padding:8px 14px!important;background:rgba(6,9,17,0.88)!important;backdrop-filter:blur(14px)!important;border:1px solid rgba(230,179,30,0.3)!important;border-radius:12px!important;font-family:'Cairo','Segoe UI',Tahoma,sans-serif!important;z-index:9998!important;pointer-events:none!important;user-select:none!important;box-shadow:0 6px 24px rgba(0,0,0,0.45)!important;direction:rtl!important;max-width:360px!important;}
 #user-info-badge.uib-visible{display:flex!important;}
 #user-info-badge .uib-avatar{width:34px!important;height:34px!important;border-radius:50%!important;background:linear-gradient(135deg,#f7d774 0%,#e6b31e 50%,#b8860b 100%)!important;display:flex!important;align-items:center!important;justify-content:center!important;color:#060911!important;font-weight:900!important;font-size:15px!important;flex-shrink:0!important;}
 #user-info-badge .uib-info{display:flex!important;flex-direction:column!important;line-height:1.35!important;min-width:0!important;}
@@ -4183,7 +4197,7 @@ const CLARITY_SCRIPT = `
 #user-info-badge .uib-region{color:#60a5fa!important;font-weight:700!important;}
 #user-info-badge .uib-region::before{content:'📍 '!important;font-size:10px!important;}
 @media print{#user-info-badge{display:none!important;}}
-@media (max-width:768px){#user-info-badge{top:36px!important;left:10px!important;padding:6px 10px!important;max-width:260px!important;}}
+@media (max-width:768px){#user-info-badge{top:auto!important;bottom:10px!important;left:8px!important;padding:6px 10px!important;max-width:260px!important;}}
 </style>`;
     const USER_BADGE_HTML = `
 <div id="user-info-badge" role="status" aria-label="معلومات المستخدم">
@@ -4940,6 +4954,10 @@ function injectAll(html) {
         html = html.replace('</body>', USER_BADGE_SCRIPT + '\n</body>');
     }
     
+    if (!html.includes('page-guard.js')) {
+        html = html.replace('</body>', '<script src="/public/js/page-guard.js" defer></script>\n</body>');
+    }
+
     if (!html.includes('AUTO_GPS_INJECTED')) {
         html = html.replace('</body>', '<!-- AUTO_GPS_INJECTED -->\n' + AUTO_GPS_SCRIPT + '\n</body>');
     }
@@ -5200,4 +5218,3 @@ module.exports.getRedisClient = (...args) =>
 
 module.exports.isRedisAvailable = (...args) =>
     app.locals.isRedisAvailable(...args);
-   
