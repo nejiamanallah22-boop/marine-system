@@ -13,7 +13,7 @@
         function apply() {
           hide.forEach(function (p) {
             var file = String(p.path || '').split('/').pop();
-            var sel = ['[data-page="' + p.key + '"]', '[data-nav="' + p.key + '"]', '[data-target="' + p.key + '"]'];
+            var sel = ['[data-page="' + p.key + '"]', '[data-page="page-' + p.key + '"]', '[data-nav="' + p.key + '"]', '[data-target="' + p.key + '"]', '[data-target="page-' + p.key + '"]', 'a[href="#' + p.key + '"]', 'a[href*="page=' + p.key + '"]'];
             if (file) sel.push('a[href*="' + file + '"]', '[onclick*="' + file + '"]');
             document.querySelectorAll(sel.join(',')).forEach(function (el) {
               var host = el.closest('li') || el; if (host.tagName !== 'BODY') host.style.display = 'none';
