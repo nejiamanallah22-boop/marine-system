@@ -18,7 +18,19 @@ let authenticateAccessToken, csrfProtection, normalizeRole = r => String(r || ''
 let addLog = async () => {};
 const csrf = (req, res, next) => csrfProtection(req, res, next);
 
-const SERVER_VERSION = 'guidance-v2';
+const SERVER_VERSION = 'guidance-v3';
+
+/* ── حماية الوصول: صلاحية صفحة «guidance» (routes/access.js)، وإن لم يُحمَّل فالمسؤول والمدير فقط ── */
+let appRef = null;
+router.use(async (req, res, next) => {
+  try {
+    const pa = appRef && appRef.locals && appRef.locals.pageAccess;
+    const ok = pa ? await pa.canAccessPage(req.user, 'guidance')
+                  : ['admin', 'manager'].includes(normalizeRole(req.user && req.user.role));
+    if (ok) return next();
+    return res.status(403).json({ error: 'ليس لديك صلاحية الوصول إلى الإرشاد البحري', code: 'PAGE_DENIED' });
+  } catch (e) { return res.status(500).json({ error: 'خطأ في التحقق من الصلاحية' }); }
+});
 
 const WRITE_ROLES = ['admin', 'manager', 'editor', 'maintenance_unit'];
 const DELETE_ROLES = ['admin', 'manager'];
@@ -27,6 +39,9 @@ const PRIVILEGED = ['admin', 'manager'];
 const ROLES = ['منظّم', 'وسيط', 'ممّول', 'ناقل برّي', 'مزوّد وسيلة بحرية', 'مرشد / قبطان', 'أخرى'];
 const STATUSES = ['نشط', 'موقوف', 'مبحوث عنه', 'مفرج عنه', 'محال على القضاء', 'مجهول المكان', 'متوفى'];
 const DANGERS = ['منخفض', 'متوسط', 'مرتفع'];
+/* السوابق: قائمة مقترحة، ويمكن إضافة أي سابقة بخط اليد */
+const PRIOR_STATUSES = ['منتهية (منفّذة)', 'جارية', 'مع تأجيل التنفيذ', 'عفو', 'براءة / حفظ', 'غير محدد'];
+const PRIORS = ['تعاطي المخدرات', 'الاتجار بالمخدرات', 'سرقة', 'عنف', 'إرهاب / تطرّف', 'تهريب', 'الاتجار بالبشر', 'حيازة سلاح', 'لا سوابق'];
 const RELIABILITY = ['مؤكدة', 'محتملة', 'غير مؤكدة'];
 const OUTCOMES = ['اعتراض في البحر', 'إنقاذ', 'إحباط قبل الإبحار', 'غرق / حادث', 'وصول للوجهة', 'أخرى'];
 const GENDERS = ['ذكر', 'أنثى'];
@@ -71,6 +86,12 @@ const personSchema = new S({
   sourceInfo: { type: String, default: '', maxlength: 300 },
   reliability: { type: String, enum: RELIABILITY.concat(['']), default: '' },
   links: [{ personId: { type: String, maxlength: 40 }, relation: { type: String, maxlength: 60 }, _id: false }],
+  priors: { type: [String], default: [] },
+  priorRecords: [{
+    type: { type: String, maxlength: 60 }, date: Date, court: { type: String, maxlength: 100 }, verdict: { type: String, maxlength: 150 },
+    duration: { type: String, maxlength: 40 }, status: { type: String, enum: PRIOR_STATUSES, default: 'غير محدد' }, note: { type: String, maxlength: 300 }, _id: false
+  }],
+  priorsNote: { type: String, maxlength: 300, default: '' },
   circulars: [{
     no: { type: String, maxlength: 40 }, date: Date, issuer: { type: String, maxlength: 100 },
     scope: { type: String, enum: CIRC_SCOPES, default: 'وطني' }, status: { type: String, enum: CIRC_STATUSES, default: 'ساري' },
@@ -154,6 +175,20 @@ function parsePerson(b) {
     if (cd.err) return { err: 'تاريخ منشور التفتيش غير صالح' };
     circulars.push({ no, date: cd.value, issuer: str(c.issuer, 100), scope: oneOf(c.scope, CIRC_SCOPES, 'وطني'), status: oneOf(c.status, CIRC_STATUSES, 'ساري'), charge: str(c.charge, 200), note: long(c.note, 500) });
   }
+  let priors = [];
+  const priorRecords = [];
+  if (Array.isArray(b.priorRecords)) {
+    for (const r of b.priorRecords.slice(0, 40)) {
+      if (!r || typeof r !== 'object') continue;
+      const type = str(r.type, 60); if (!type) continue;
+      const rd = date(r.date, { min: '1950-01-01' }); if (rd.err) return { err: 'تاريخ السابقة غير صالح' };
+      priorRecords.push({ type, date: rd.value, court: str(r.court, 100), verdict: str(r.verdict, 150), duration: str(r.duration, 40), status: oneOf(r.status, PRIOR_STATUSES, 'غير محدد'), note: long(r.note, 300) });
+    }
+    for (const r of priorRecords) if (!priors.includes(r.type)) priors.push(r.type);
+    if (!priors.length && (b.noPriors === true || b.noPriors === 'true')) priors = ['لا سوابق'];
+  } else {
+    for (const x of (Array.isArray(b.priors) ? b.priors : []).slice(0, 20)) { const t = str(x, 60); if (t && !priors.includes(t)) priors.push(t); }
+  }
   const activeCirc = circulars.some(c => c.status === 'ساري');
   const out = {
     data: {
@@ -164,7 +199,7 @@ function parsePerson(b) {
       role: b.role, roleDetail: long(b.roleDetail, 300), networkName: str(b.networkName, 100),
       region: str(b.region, 80), zone: str(b.zone, 80), departurePoint: str(b.departurePoint, 120),
       status, danger: oneOf(b.danger, DANGERS, 'متوسط'),
-      wanted: b.wanted === true || b.wanted === 'true' || status === 'مبحوث عنه' || activeCirc, circulars,
+      wanted: b.wanted === true || b.wanted === 'true' || status === 'مبحوث عنه' || activeCirc, circulars, priors, priorRecords, priorsNote: long(b.priorsNote, 300),
       caseNumber: str(b.caseNumber, 60), court: str(b.court, 100), arrestDate: ad.value,
       vehiclesUsed: long(b.vehiclesUsed, 300), accounts: long(b.accounts, 300),
       sourceInfo: long(b.sourceInfo, 300), reliability: oneOf(b.reliability, RELIABILITY, ''),
@@ -222,7 +257,7 @@ async function createWithNo(Model, field, prefix, data) {
 }
 
 /* ───────────── المسارات ───────────── */
-router.get('/meta', (req, res) => res.json({ version: SERVER_VERSION, circScopes: CIRC_SCOPES, circStatuses: CIRC_STATUSES, roles: ROLES, statuses: STATUSES, dangers: DANGERS, reliability: RELIABILITY, outcomes: OUTCOMES, canWrite: canWrite(req), canDelete: canDelete(req), privileged: isPrivileged(req), region: (req.user && req.user.region) || '' }));
+router.get('/meta', (req, res) => res.json({ version: SERVER_VERSION, priors: PRIORS, priorStatuses: PRIOR_STATUSES, circScopes: CIRC_SCOPES, circStatuses: CIRC_STATUSES, roles: ROLES, statuses: STATUSES, dangers: DANGERS, reliability: RELIABILITY, outcomes: OUTCOMES, canWrite: canWrite(req), canDelete: canDelete(req), privileged: isPrivileged(req), region: (req.user && req.user.region) || '' }));
 
 router.get('/persons', async (req, res) => {
   try {
@@ -347,6 +382,7 @@ router.delete('/operations/:id', csrf, async (req, res) => {
 });
 
 module.exports = function (app, middlewares) {
+  appRef = app;
   authenticateAccessToken = middlewares.authenticateAccessToken;
   csrfProtection = middlewares.csrfProtection;
   if (typeof middlewares.normalizeRole === 'function') normalizeRole = middlewares.normalizeRole;
@@ -354,4 +390,4 @@ module.exports = function (app, middlewares) {
   app.use('/api/guidance', authenticateAccessToken, router);
   console.log('✅ [GUIDANCE] ' + SERVER_VERSION + ' loaded');
 };
-module.exports._test = { parsePerson, parseOperation, ROLES, STATUSES, DANGERS, OUTCOMES, CIRC_SCOPES, CIRC_STATUSES };
+module.exports._test = { PRIORS, parsePerson, parseOperation, ROLES, STATUSES, DANGERS, OUTCOMES, CIRC_SCOPES, CIRC_STATUSES };
