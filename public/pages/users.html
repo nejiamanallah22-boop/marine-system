@@ -163,7 +163,7 @@
             border-collapse: collapse;
             font-size: 13px;
             font-family: 'Cairo',sans-serif;
-            min-width: 1050px;
+            min-width: 1200px;
         }
 
         .users-table thead th {
@@ -314,6 +314,26 @@
             border-color: rgba(6,182,212,.3);
             font-weight: 700;
         }
+
+        /* 🔐 صلاحيات الصفحات */
+        .perm-box { grid-column: 1 / -1; background: rgba(230,179,30,.05); border: 1px solid rgba(230,179,30,.15); border-radius: 12px; padding: 16px; }
+        .perm-box h4 { margin: 0 0 4px; color: #f5d76e; font-size: 15px; }
+        .perm-box .form-hint { display: block; margin-bottom: 12px; }
+        .perm-modes { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; margin-bottom: 12px; }
+        .perm-mode { border: 2px solid rgba(255,255,255,.08); border-radius: 10px; padding: 10px 8px; text-align: center; cursor: pointer; font-size: 13px; font-weight: 700; color: rgba(255,255,255,.6); background: rgba(255,255,255,.02); transition: all .2s; }
+        .perm-mode small { display: block; font-weight: 400; font-size: 11px; color: rgba(255,255,255,.3); margin-top: 3px; }
+        .perm-mode.on { border-color: #e6b31e; background: rgba(230,179,30,.12); color: #f5d76e; }
+        .perm-pages { display: grid; grid-template-columns: repeat(auto-fill,minmax(180px,1fr)); gap: 8px; }
+        .perm-pages.dis { opacity: .35; pointer-events: none; }
+        .perm-page { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border: 1px solid rgba(255,255,255,.08); border-radius: 9px; cursor: pointer; font-size: 13px; color: rgba(255,255,255,.7); background: rgba(255,255,255,.02); }
+        .perm-page input { width: 16px; height: 16px; accent-color: #e6b31e; flex-shrink: 0; }
+        .perm-page.on { border-color: rgba(74,222,128,.4); background: rgba(74,222,128,.08); color: #4ade80; }
+        .perm-page.lock::after { content: '🔒'; margin-inline-start: auto; font-size: 12px; }
+        .pg-chip { display: inline-block; margin: 2px; padding: 2px 9px; border-radius: 20px; font-size: 11px; font-weight: 600; background: rgba(74,222,128,.12); color: #4ade80; white-space: nowrap; }
+        .pg-chip.lock { background: rgba(248,113,113,.14); color: #f87171; }
+        .pg-chip.all { background: rgba(230,179,30,.15); color: #f5d76e; }
+        .pg-chip.none { background: rgba(255,255,255,.05); color: rgba(255,255,255,.3); }
+        @media(max-width:600px){ .perm-modes{grid-template-columns:1fr;} }
 
         .btn-sm {
             padding: 5px 10px;
@@ -772,6 +792,8 @@
                         <optgroup label="🏛️ الهياكل المركزية">
                             <option value="الوحدة المركزية للحرس الوطني">🏛️ الوحدة المركزية للحرس الوطني</option>
                             <option value="إدارة إسناد الوحدات البحرية">⚓ إدارة إسناد الوحدات البحرية</option>
+                            <option value="إدارة الأبحاث والاستعلامات">🔍 إدارة الأبحاث والاستعلامات</option>
+                            <option value="إدارة الأمن العمومي">🚔 إدارة الأمن العمومي</option>
                         </optgroup>
 
                         <optgroup label="🗺️ الحرس البحري">
@@ -791,8 +813,12 @@
                         <optgroup label="🏛️ مجمعات">
                             <option value="المجمع الأمني بقبيبة">🏛️ المجمع الأمني بقبيبة</option>
                         </optgroup>
+                        <optgroup label="✍️ أخرى">
+                            <option value="__other__">✍️ وحدة أخرى (كتابة يدوية)…</option>
+                        </optgroup>
                     </select>
-                    <span class="form-hint">الإقليم الجغرافي أو الوحدة الإدارية</span>
+                    <input type="text" id="userRegionFree" maxlength="100" placeholder="✍️ اكتب اسم الوحدة / الإدارة…" style="display:none;margin-top:8px">
+                    <span class="form-hint">الإقليم الجغرافي أو الوحدة الإدارية — الهياكل المركزية (إدارة…) ترى كل الأقاليم</span>
                 </div>
 
                 <div class="form-group">
@@ -801,6 +827,19 @@
                         <option value="active">🟢 نشط</option>
                         <option value="inactive">🔴 غير نشط</option>
                     </select>
+                </div>
+
+                <!-- 🔐 صلاحيات الصفحات (يراها المسؤول فقط) -->
+                <div class="perm-box" id="permBox" style="display:none">
+                    <h4>🔐 صلاحيات الصفحات</h4>
+                    <span class="form-hint">اختر الصفحات التي يُسمح لهذا المستخدم بدخولها. الصفحات المعلَّمة 🔒 حسّاسة (مثل الإرشاد البحري) ولا تُمنح إلا صراحةً.</span>
+                    <div class="perm-modes" id="permModes">
+                        <div class="perm-mode" data-m="default">👤 افتراضي<small>الصفحات العادية فقط</small></div>
+                        <div class="perm-mode" data-m="custom">📋 صفحات محدّدة<small>أنت تختار</small></div>
+                        <div class="perm-mode" data-m="all">🔑 كل الصفحات<small>بما فيها الحسّاسة 🔒</small></div>
+                    </div>
+                    <div class="perm-pages" id="permPages"></div>
+                    <div id="permAdminNote" class="form-hint" style="display:none;margin-top:8px">👑 المسؤول يملك كل الصفحات دائماً.</div>
                 </div>
 
                 <input type="hidden" id="userId" value="">
@@ -890,6 +929,8 @@
             'الجنوب':                                     { label: '🗺️ الحرس البحري بالجنوب',              cls: 'region-south'  },
             'الوحدة المركزية للحرس الوطني':                { label: '🏛️ الوحدة المركزية للحرس الوطني',       cls: 'central'       },
             'إدارة إسناد الوحدات البحرية':                 { label: '⚓ إدارة إسناد الوحدات البحرية',         cls: 'support'       },
+            'إدارة الأبحاث والاستعلامات':                  { label: '🔍 إدارة الأبحاث والاستعلامات',         cls: 'central'       },
+            'إدارة الأمن العمومي':                         { label: '🚔 إدارة الأمن العمومي',                 cls: 'central'       },
             'وحدة الصيانة والإسناد البحري تونس':           { label: '🛠️ وحدة الصيانة تونس',                 cls: 'unit' },
             'وحدة الصيانة والإسناد البحري صفاقس':          { label: '🛠️ وحدة الصيانة صفاقس',                cls: 'unit' },
             'وحدة الصيانة والإسناد البحري المنستير':       { label: '🛠️ وحدة الصيانة المنستير',             cls: 'unit' },
@@ -1188,6 +1229,82 @@
         }
 
         // ============================================================
+        // 🔐 PAGE PERMISSIONS (يتطلب routes/access.js)
+        // ============================================================
+
+        var permPagesList = [];
+        var permMap = {};
+        var permAvailable = false;
+        var permMode = 'default';
+
+        async function loadPermissions() {
+            permAvailable = false; permMap = {}; permPagesList = [];
+            try {
+                var res = await apiRequest('/api/access/users', { method: 'GET' });
+                if (!res.ok) return;
+                var d = await safeJson(res);
+                if (!d || !Array.isArray(d.users)) return;
+                permPagesList = d.pages || [];
+                d.users.forEach(function(u) { permMap[String(u.id)] = u; });
+                permAvailable = permPagesList.length > 0;
+            } catch (e) { console.warn('[PERM] unavailable:', e.message); }
+            var box = $('permBox');
+            if (box) box.style.display = permAvailable ? '' : 'none';
+        }
+
+        function permChips(id, role) {
+            if (!permAvailable) return '<span class="pg-chip none">—</span>';
+            if (role === 'admin') return '<span class="pg-chip all">🔑 كل الصفحات</span>';
+            var u = permMap[String(id)];
+            if (!u) return '<span class="pg-chip none">—</span>';
+            if (u.mode === 'all') return '<span class="pg-chip all">🔑 كل الصفحات</span>';
+            var sel = u.pages || [];
+            if (!sel.length) return '<span class="pg-chip none">لا شيء</span>';
+            return sel.map(function(k) {
+                var p = permPagesList.filter(function(x) { return x.key === k; })[0];
+                return p ? '<span class="pg-chip' + (p.restricted ? ' lock' : '') + '">' + (p.restricted ? '🔒 ' : '') + escapeHtml(p.label) + '</span>' : '';
+            }).join('');
+        }
+
+        function setPermMode(m) {
+            permMode = m;
+            document.querySelectorAll('#permModes .perm-mode').forEach(function(e) { e.classList.toggle('on', e.getAttribute('data-m') === m); });
+            var pg = $('permPages'); if (pg) pg.classList.toggle('dis', m !== 'custom');
+        }
+
+        function renderPermForm(userId, role) {
+            var box = $('permBox'); if (!box || !permAvailable) return;
+            var admin = role === 'admin';
+            var u = userId ? permMap[String(userId)] : null;
+            var mode = admin ? 'all' : ((u && u.mode) || 'default');
+            var chosen = admin ? [] : ((u && u.mode === 'custom') ? (u.pages || []) : []);
+            var pg = $('permPages');
+            pg.innerHTML = permPagesList.map(function(p) {
+                var on = chosen.indexOf(p.key) !== -1;
+                return '<label class="perm-page' + (p.restricted ? ' lock' : '') + (on ? ' on' : '') + '"><input type="checkbox" value="' + escapeHtml(p.key) + '"' + (on ? ' checked' : '') + '> ' + escapeHtml(p.label) + '</label>';
+            }).join('');
+            $('permModes').style.display = admin ? 'none' : '';
+            pg.style.display = admin ? 'none' : '';
+            $('permAdminNote').style.display = admin ? '' : 'none';
+            setPermMode(mode);
+        }
+
+        async function savePermissions(userId) {
+            if (!permAvailable || !userId) return true;
+            var role = normalizeRole($('userRole') ? $('userRole').value : 'viewer');
+            if (role === 'admin') return true;
+            var body = { mode: permMode };
+            if (permMode === 'custom') {
+                body.pages = Array.prototype.map.call(document.querySelectorAll('#permPages input:checked'), function(i) { return i.value; });
+            }
+            try {
+                var res = await apiRequest('/api/access/users/' + encodeURIComponent(userId), { method: 'PUT', body: JSON.stringify(body) });
+                if (!res.ok) { var d = await safeJson(res); throw new Error((d && d.error) || 'فشل حفظ صلاحيات الصفحات'); }
+                return true;
+            } catch (e) { showToast('تم حفظ المستخدم لكن فشل حفظ صلاحيات الصفحات: ' + e.message, 'warning'); return false; }
+        }
+
+        // ============================================================
         // 📊 LOAD USERS
         // ============================================================
 
@@ -1221,6 +1338,9 @@
                 });
 
                 window.usersData = usersData;
+
+                await loadPermissions();
+                if (_isDestroyed) return;
 
                 console.log('✅ Loaded', usersData.length, 'users');
 
@@ -1302,6 +1422,7 @@
                 '<th>📧 البريد الإلكتروني</th>' +
                 '<th>👔 الدور</th>' +
                 '<th>🗺️ الإقليم / الوحدة</th>' +
+                '<th>🔐 الصفحات</th>' +
                 '<th>📊 الحالة</th>' +
                 '<th>📅 آخر دخول</th>' +
                 '<th>⚙️ الإجراءات</th>' +
@@ -1343,6 +1464,7 @@
                     '<td>' + role + '</td>' +
                     '<td><span class="region-badge ' + regionInfo.cls + '">' +
                         escapeHtml(regionInfo.label) + '</span></td>' +
+                    '<td>' + permChips(id, normalizedRole) + '</td>' +
                     '<td>' + (
                         active
                             ? '<span class="status-badge active">✅ نشط</span>'
@@ -1406,6 +1528,8 @@
             el = $('userRole'); if (el) el.value = 'viewer';
             el = $('userRegion'); if (el) el.value = '';
             el = $('userStatus'); if (el) el.value = 'active';
+            el = $('userRegionFree'); if (el) { el.value = ''; el.style.display = 'none'; }
+            renderPermForm(null, 'viewer');
             el = $('formTitle'); if (el) el.textContent = '➕ إضافة مستخدم جديد';
             el = $('passwordRequired'); if (el) el.textContent = '*';
 
@@ -1471,6 +1595,8 @@
 
             el = $('userStatus');
             if (el) el.value = user.active !== false ? 'active' : 'inactive';
+
+            renderPermForm(normalizedId, normalizeRole(user.role));
 
             el = $('passwordRequired');
             if (el) el.textContent = '(اتركها فارغة إذا لم ترد تغييرها)';
@@ -1545,6 +1671,7 @@
             var password = passwordEl.value;
             var role = roleEl.value;
             var region = regionEl ? regionEl.value : '';
+            if (region === '__other__') { var free = $('userRegionFree'); region = free ? free.value.trim() : ''; if (!region) { showToast('اكتب اسم الوحدة / الإدارة.', 'warning'); return; } }
             var status = statusEl.value;
 
             if (!validateForm({ id: id, username: username, email: email, password: password })) return;
@@ -1595,7 +1722,11 @@
                     throw new Error((data && (data.error || data.message)) || 'فشل حفظ المستخدم.');
                 }
 
-                showToast(id ? 'تم تحديث المستخدم بنجاح.' : 'تم إضافة المستخدم بنجاح.', 'success');
+                var savedId = id || normalizeId(data && ((data.user && (data.user.id || data.user._id)) || data.id) || '');
+                var permOk = await savePermissions(savedId);
+                if (_isDestroyed) return;
+
+                if (permOk) showToast(id ? 'تم تحديث المستخدم بنجاح.' : 'تم إضافة المستخدم بنجاح.', 'success');
                 closeUserForm();
                 await loadUsersData();
 
@@ -1740,6 +1871,24 @@
             addSafeListener($('formCloseBtn'), 'click', closeUserForm);
             addSafeListener($('cancelUserBtn'), 'click', closeUserForm);
             addSafeListener($('saveUserBtn'), 'click', saveUser);
+
+            addSafeListener($('permModes'), 'click', function(e) {
+                var m = e.target.closest ? e.target.closest('.perm-mode') : null;
+                if (m) setPermMode(m.getAttribute('data-m'));
+            });
+            addSafeListener($('permPages'), 'change', function(e) {
+                var l = e.target.closest ? e.target.closest('.perm-page') : null;
+                if (l) l.classList.toggle('on', e.target.checked);
+            });
+            addSafeListener($('userRegion'), 'change', function() {
+                var f = $('userRegionFree'); if (!f) return;
+                f.style.display = this.value === '__other__' ? '' : 'none';
+                if (this.value === '__other__') f.focus();
+            });
+            addSafeListener($('userRole'), 'change', function() {
+                var id = normalizeId($('userId') ? $('userId').value : '');
+                renderPermForm(id, normalizeRole(this.value));
+            });
 
             addSafeListener($('userForm'), 'keydown', function(event) {
                 if (event.key === 'Enter' && event.target.tagName !== 'TEXTAREA') {
