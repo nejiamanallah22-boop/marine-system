@@ -3679,6 +3679,7 @@ app.put('/api/vessels/:id', authenticateAccessToken, requirePermission('vessels:
     // 🔐 PAGE ACCESS — صلاحيات الصفحات لكل مستخدم (يجب أن يسبق GUIDANCE)
     try {
         require('./routes/access')(app, {
+            User,
             authenticateAccessToken,
             csrfProtection,
             normalizeRole,
