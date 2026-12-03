@@ -54,7 +54,7 @@ small{display:block;color:var(--mu);font-size:12px}
 .empty{padding:34px;text-align:center;color:var(--mu)}
 .bar{display:grid;grid-template-columns:90px 1fr 40px;gap:10px;align-items:center;padding:8px 18px}
 .bar div{height:8px;background:var(--bd);border-radius:8px;overflow:hidden}.bar i{display:block;height:100%;background:var(--pr)}
-.foot{text-align:center;color:var(--mu);font-size:12px;padding:8px}
+.foot{text-align:center;color:var(--mu);font-size:12px;padding:8px}.row{display:flex;gap:8px;flex-wrap:wrap}.sheet{background:#fff;color:#000;border:1px solid var(--bd);border-radius:8px;overflow:auto;margin-top:12px}.sheet p{color:#000}
 .ov{position:fixed;inset:0;background:rgba(2,6,23,.55);display:none;align-items:center;justify-content:center;padding:16px;z-index:50}.ov.on{display:flex}
 .md{background:var(--sf);border-radius:16px;width:100%;max-width:520px;max-height:92vh;display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(0,0,0,.35)}.md.wide{max-width:680px}
 .mh,.mf{padding:16px 20px;display:flex;justify-content:space-between;align-items:center;gap:10px}
@@ -121,7 +121,7 @@ small{display:block;color:var(--mu);font-size:12px}
 </section>
 
 <section class="panel" id="p-stock"><div class="card">
- <div class="ch"><span>المخزون العام <span class="n" id="ns">0</span></span><button class="btn ol" onclick="prn(stockHTML())"><svg class="i"><use href="#i-print"/></svg>طباعة كشف المخزون</button></div>
+ <div class="ch"><span>المخزون العام <span class="n" id="ns">0</span></span><button class="btn ol" onclick="prn(stockHTML(),'kashf-almakhzoun')"><svg class="i"><use href="#i-print"/></svg>طباعة كشف المخزون</button></div>
  <div class="tools"><input id="qs" placeholder="ابحث بالاسم أو الموقع..." oninput="rStock()">
   <select id="cs" onchange="rStock()"><option value="">كل التصنيفات</option><option>قرطاسية</option><option>أحبار طباعة</option><option>أخرى</option></select>
   <select id="ss" onchange="rStock()"><option value="">كل الحالات</option><option value="ok">متوفر</option><option value="low">منخفض</option><option value="out">نافد</option></select></div>
@@ -136,7 +136,7 @@ small{display:block;color:var(--mu);font-size:12px}
 </div></section>
 
 <section class="panel" id="p-moves"><div class="card">
- <div class="ch"><span>سجل الحركات <span class="n" id="nm">0</span></span><button class="btn ol" onclick="prn(movesHTML())"><svg class="i"><use href="#i-print"/></svg>طباعة</button></div>
+ <div class="ch"><span>سجل الحركات <span class="n" id="nm">0</span></span><button class="btn ol" onclick="prn(movesHTML(),'sijill-alharakat')"><svg class="i"><use href="#i-print"/></svg>طباعة</button></div>
  <div class="tools"><input id="qm" placeholder="ابحث بالمادة أو الجهة أو رقم الوصل..." oninput="rMoves()">
   <select id="tm" onchange="rMoves()"><option value="">كل الأنواع</option><option>وارد</option><option>صادر</option></select></div>
  <div class="tw"><table><thead><tr><th>التاريخ</th><th>الوصل</th><th>النوع</th><th>المادة</th><th>الكمية</th><th>الجهة</th></tr></thead><tbody id="bm"></tbody></table></div>
@@ -236,7 +236,7 @@ function saveIssue(){
  const no=String(++vn).padStart(4,'0'),d=($('#v_d').value?new Date($('#v_d').value+'T12:00'):new Date()).toISOString();
  const ls=ids.map(id=>{const i=items.find(x=>x.id===id);i.qty-=m[id];moves.push({date:d,type:'صادر',item:nm(i),qty:m[id],to:r,v:no,nt:note,u:i.unit,nf:inf});return{n:nm(i),q:m[id],u:i.unit}});
  rcp[r]=inf;try{localStorage.setItem('tj_rc',JSON.stringify(rcp))}catch(e){}sv();all();toast('تم تسجيل وصل الاستلام رقم '+no,'ok');
- prn(vHTML(no,d,r,note,ls,inf))}
+ prn(vHTML(no,d,r,note,ls,inf),'wasl-istilam-'+no);return false}
 const hd=()=>({a:'الجمهورية التونسية',b:'',c:'',e:'قسم التجهيز',p:'',...ld('tj_hd',{})});
 const fdd=d=>new Date(d).toLocaleDateString('ar-TN-u-nu-latn',{day:'2-digit',month:'long',year:'numeric'});
 let rcp=ld('tj_rc',{});
@@ -245,9 +245,16 @@ function fillR(n){const x=rcp[n];if(x){$('#v_k').value=x.k||'';$('#v_i').value=x
 const lh=()=>{const h=hd();return `<div class="lh"><b>${esc(h.a)}</b>${[h.b,h.c,h.e].filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join('')}</div>`};
 const vHTML=(no,d,r,note,ls,nf={})=>`<div class="vc">${lh()}<div class="vt"><div>الرقم: <b>${no}</b></div><h1>وصل استلام</h1><div>التاريخ: <b>${fdd(d)}</b></div></div><div class="ig"><div><small>اسم المتسلّم ولقبه</small><b>${esc(r)}</b></div><div><small>الرتبة</small><b>${esc(nf.k)||'—'}</b></div><div><small>الرقم الشخصي</small><b>${esc(nf.i)||'—'}</b></div><div><small>وحدة العمل</small><b>${esc(nf.u)||'—'}</b></div></div><p class="vr">تسلّم المعني بالأمر التجهيزات المبيّنة في الجدول التالي:</p><table><thead><tr><th style="width:50px">#</th><th>نوع التجهيز</th><th style="width:110px">الكمية</th><th style="width:110px">الوحدة</th></tr></thead><tbody>${ls.map((l,k)=>`<tr><td>${k+1}</td><td class="t">${esc(l.n)}</td><td><b>${l.q}</b></td><td>${esc(l.u)}</td></tr>`).join('')}<tr class="tt"><td colspan="2">المجموع</td><td colspan="2">${ls.reduce((a,l)=>a+l.q,0)}</td></tr></tbody></table>${note?`<p class="vr">ملاحظات: ${esc(note)}</p>`:''}<div class="sg"><div>المسلّم<br><small>رئيس قسم التجهيز</small><br>${esc(nf.s||hd().p)}</div><div>المتسلّم<br><small>${esc(r)}</small></div></div></div>`;
 const stockHTML=()=>`<div class="vc">${lh()}<div class="vt"><div></div><h1>كشف المخزون</h1><div>${fd(new Date())}</div></div><table><thead><tr><th style="width:50px">#</th><th>نوع التجهيز</th><th>التصنيف</th><th>الكمية</th><th>الوحدة</th></tr></thead><tbody>${items.slice().sort((a,b)=>a.cat.localeCompare(b.cat,'ar')||a.name.localeCompare(b.name,'ar')).map((i,k)=>`<tr><td>${k+1}</td><td class="t">${esc(nm(i))}</td><td>${esc(i.cat)}</td><td><b>${i.qty}</b></td><td>${esc(i.unit)}</td></tr>`).join('')}</tbody></table></div>`;
-function reprint(no){const l=moves.filter(m=>m.v===no);if(l.length)prn(vHTML(no,l[0].date,l[0].to,l[0].nt||'',l.map(m=>({n:m.item,q:m.qty,u:m.u||''})),l[0].nf||{}))}
+function reprint(no){const l=moves.filter(m=>m.v===no);if(l.length)prn(vHTML(no,l[0].date,l[0].to,l[0].nt||'',l.map(m=>({n:m.item,q:m.qty,u:m.u||''})),l[0].nf||{}),'wasl-istilam-'+no)}
 function headM(){const h=hd();modal('الترويسة الرسمية',`<p style="color:var(--mu);margin-bottom:12px">تظهر هذه البيانات أعلى وصل الاستلام وكشف المخزون عند الطباعة.</p><div class="fg"><label class="f full">السطر الأول<input id="h_a" value="${esc(h.a)}"></label><label class="f full">الوزارة<input id="h_b" value="${esc(h.b)}" placeholder="مثال: وزارة ..."></label><label class="f full">المؤسسة / الإدارة<input id="h_c" value="${esc(h.c)}"></label><label class="f">القسم<input id="h_e" value="${esc(h.e)}"></label><label class="f">اسم رئيس القسم (اختياري)<input id="h_p" value="${esc(h.p)}"></label></div>`,()=>{try{localStorage.setItem('tj_hd',JSON.stringify({a:$('#h_a').value.trim(),b:$('#h_b').value.trim(),c:$('#h_c').value.trim(),e:$('#h_e').value.trim(),p:$('#h_p').value.trim()}))}catch(e){}toast('تم حفظ الترويسة','ok')})}
-const prn=h=>{$('#pa').innerHTML=h;setTimeout(()=>window.print(),150)};
+let pf=0,pfn='wasl';addEventListener('beforeprint',()=>pf=1);
+function doPrint(){pf=0;try{window.print()}catch(e){}setTimeout(()=>{if(!pf)toast('الطباعة المباشرة غير متاحة في هذه النافذة. اضغط «حفظ كملف» ثم افتح الملف واطبعه.','er')},900)}
+async function saveFile(){
+ let d=null;try{d=await claude.use('downloads')}catch(e){}
+ const doc=`<!DOCTYPE html><html lang="ar" dir="rtl" data-theme="light"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(pfn)}</title><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;800&display=swap" rel="stylesheet"><style>${document.querySelector('style').textContent}body{background:#fff;color:#000}#pa{display:block!important;max-width:820px;margin:auto}#pb{position:fixed;top:12px;left:12px;padding:8px 18px;border:0;border-radius:8px;background:#1e4fd8;color:#fff;font-weight:700;cursor:pointer}</style></head><body><div id="pa">${$('#pa').innerHTML}</div><button id="pb" onclick="print()">طباعة</button></body></html>`;
+ if(!d){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([doc],{type:'text/html'}));a.download=pfn+'.html';a.click();return}
+ try{await d.save({filename:pfn+'.html',data:doc});toast('تم حفظ الملف. افتحه ثم اطبعه أو احفظه بصيغة PDF','ok')}catch(e){if(!e||e.code!=='declined')toast('تعذر حفظ الملف','er')}}
+const prn=(h,f)=>{pfn=f||'wasl';$('#pa').innerHTML=h;modal('معاينة قبل الطباعة',`<div class="row"><button class="btn ol" type="button" onclick="saveFile()">${ic('i-db')}حفظ كملف</button></div><div class="sheet">${h}</div>`,()=>{doPrint();return false},'طباعة',true)};
 const movesHTML=()=>`<div class="vc"><div class="vh"><h1>سجل الحركات</h1><div class="vm">${fd(new Date())}</div></div><table><thead><tr><th>التاريخ</th><th>الوصل</th><th>النوع</th><th>المادة</th><th>الكمية</th><th>الجهة</th></tr></thead><tbody>${$('#bm').innerHTML}</tbody></table></div>`;
 
 function backM(){
