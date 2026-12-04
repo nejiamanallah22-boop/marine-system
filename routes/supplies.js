@@ -18,7 +18,7 @@ const router = express.Router();
 let authenticateAccessToken, csrfProtection, normalizeRole = r => String(r || ''), addLog = async () => {};
 let appRef = null;
 const csrf = (req, res, next) => csrfProtection(req, res, next);
-const SERVER_VERSION = 'supplies-v3';
+const SERVER_VERSION = 'supplies-v4';
 
 const WRITE_ROLES = ['admin', 'manager', 'editor', 'maintenance_unit'];
 const DELETE_ROLES = ['admin', 'manager'];
@@ -144,12 +144,38 @@ router.post('/items', csrf, async (req, res) => {
     const p = parseItem(req.body || {}); if (p.err) return res.status(400).json({ error: p.err });
     const open = (req.body.qty === undefined || req.body.qty === '') ? 0 : num(req.body.qty); if (Number.isNaN(open)) return res.status(400).json({ error: 'الكمية غير صالحة' });
     const dup = await Item.findOne({ name: p.data.name, variant: p.data.variant }).lean();
-    if (dup) return res.status(409).json({ error: 'هذه المادة موجودة مسبقاً (' + dup.code + ')' });
+    if (dup) return res.status(409).json({ error: 'المادة «' + p.data.name + (p.data.variant ? ' — ' + p.data.variant : '') + '» موجودة مسبقاً (' + dup.code + '). لإضافة مقاس أو نوع آخر بنفس الاسم غيّر خانة النوع/المقاس، أو اكتب عدّة مقاسات مفصولة بفاصلة.' });
     const doc = await createItem(req, { ...p.data, qty: open });
     if (open > 0) await Move.create({ item: doc._id, itemCode: doc.code, itemName: doc.name + (doc.variant ? ' — ' + doc.variant : ''), itemUnit: doc.unit, type: 'وارد', qty: open, qtyBefore: 0, qtyAfter: open, note: 'رصيد افتتاحي', by: byUser(req), byId: req.user.id });
     await logAct(req, 'create', 'supply-item', doc._id, doc.code + ' ' + doc.name);
     res.status(201).json({ ok: true, id: doc._id, code: doc.code });
   } catch (e) { fail(res, e, 'item create'); }
+});
+
+/* إضافة مادة بعدّة أنواع/مقاسات دفعة واحدة: مادة واحدة لكل مقاس (تتجاوز الموجود) */
+router.post('/items/bulk', csrf, async (req, res) => {
+  try {
+    if (!canWrite(req)) return res.status(403).json({ error: 'ليس لديك صلاحية الإضافة' });
+    const b = req.body || {}; const list = Array.isArray(b.variants) ? b.variants : [];
+    if (!list.length) return res.status(400).json({ error: 'أدخل مقاساً واحداً على الأقل' });
+    if (list.length > 60) return res.status(400).json({ error: 'الحد الأقصى 60 مقاساً في المرة الواحدة' });
+    const base = parseItem({ ...b, variant: '' }); if (base.err) return res.status(400).json({ error: base.err });
+    const defQty = (b.qty === undefined || b.qty === '') ? 0 : num(b.qty); if (Number.isNaN(defQty) || defQty < 0) return res.status(400).json({ error: 'الكمية غير صالحة' });
+    const seen = new Set(), created = [], skipped = [];
+    for (const row of list) {
+      const variant = str(row && row.variant !== undefined ? row.variant : row, 60);
+      if (!variant || seen.has(variant)) continue; seen.add(variant);
+      let q = row && row.qty !== undefined && row.qty !== '' && row.qty !== null ? num(row.qty) : defQty;
+      if (Number.isNaN(q) || q < 0) q = defQty;
+      if (await Item.findOne({ name: base.data.name, variant }).lean()) { skipped.push(variant); continue; }
+      const doc = await createItem(req, { ...base.data, variant, qty: q });
+      if (q > 0) await Move.create({ item: doc._id, itemCode: doc.code, itemName: doc.name + ' — ' + variant, itemUnit: doc.unit, type: 'وارد', qty: q, qtyBefore: 0, qtyAfter: q, note: 'رصيد افتتاحي', by: byUser(req), byId: req.user.id, date: new Date() });
+      created.push({ variant, code: doc.code });
+    }
+    if (!created.length) return res.status(409).json({ error: 'كل هذه المقاسات موجودة مسبقاً بنفس الاسم (' + skipped.join('، ') + ')' });
+    await logAct(req, 'create', 'supply-item', '', base.data.name + ' × ' + created.length);
+    res.status(201).json({ ok: true, created, skipped });
+  } catch (e) { fail(res, e, 'item bulk'); }
 });
 
 router.put('/items/:id', csrf, async (req, res) => {
