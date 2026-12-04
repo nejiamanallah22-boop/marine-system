@@ -412,7 +412,7 @@ body.dark h4.sub{color:var(--gold-l)}
       <button class="btn btn-ghost" id="themeBtn" title="الوضع الليلي" style="padding:11px 15px"><i class="fas fa-moon"></i></button>
       <button class="btn btn-ghost" id="issueBtn"><i class="fas fa-file-signature"></i><span>وصل سحب</span></button>
       <button class="btn btn-gold" id="addItemBtn"><i class="fas fa-plus"></i><span>مادة جديدة</span></button>
-      <button class="btn btn-ghost" onclick="window.close()"><i class="fas fa-arrow-right"></i><span>رجوع</span></button>
+      <button class="btn btn-ghost" id="backBtn"><i class="fas fa-arrow-right"></i><span>رجوع</span></button>
     </div>
   </header>
 
@@ -466,7 +466,7 @@ body.dark h4.sub{color:var(--gold-l)}
     </div>
   </section>
 
-  <section class="panel" id="panel-use"><div class="grid g2" id="useGrid"></div></section>
+  <section class="panel" id="panel-use"><div class="t-card" style="margin-bottom:14px"><div class="t-head"><h2><i class="fas fa-chart-column"></i> الاستهلاك</h2><div class="t-tools"><button class="btn-sm" id="printUse"><i class="fas fa-print"></i> طباعة التقرير</button></div></div></div><div class="grid g2" id="useGrid"></div></section>
 </div>
 
 <script>
@@ -610,7 +610,7 @@ body.dark h4.sub{color:var(--gold-l)}
   function printCloth() {
     var list = filteredCloth(); if (!list.length) { toast('لا توجد أزياء للطباعة', 'error'); return; }
     var low = list.filter(function (i) { return statusOf(i) === 'low'; }).length, out = list.filter(function (i) { return statusOf(i) === 'out'; }).length;
-    openPw(); sendPrint({ type: 'supplies', title: 'جرد الملابس والأزياء', subtitle: 'تاريخ الجرد: ' + fmtDate(new Date()),
+    openPw(); sendPrint({ type: 'supplies', title: 'جرد الملابس والأزياء', showSection: true, sectionTitle: 'بتاريخ ' + fmtDate(new Date()),
       stats: [{ value: list.length, label: '👕 عدد الأصناف' }, { value: low, label: '⚠️ منخفضة' }, { value: out, label: '⛔ نافدة' }],
       tables: [{ title: '١) قائمة الأزياء', widths: ['8mm', '18mm', '', '30mm', '22mm', '18mm', '22mm', '24mm'], columns: ['#', 'الرمز', 'الزي', 'المقاس / اللون', 'الرصيد', 'الوحدة', 'الحدّ الأدنى', 'الحالة'],
         rows: list.map(function (i, k) { var s = statusOf(i); return [k + 1, i.code, { text: i.name, align: 'right', bold: true }, i.variant || '—', { text: fmtN(i.qty), bold: true }, i.unit, fmtN(i.minQty), badge(ST_LABEL[s][0], s === 'ok' ? 'success' : (s === 'low' ? 'warning' : 'danger'))]; }) }] });
@@ -648,6 +648,24 @@ body.dark h4.sub{color:var(--gold-l)}
       card('fa-building-user', 'أكثر الجهات استلاماً (عدد الوصولات)', bars(recArr, 'name', 'n')) +
       card('fa-triangle-exclamation', 'مواد تحتاج إلى تزويد', needs.length ? needs.map(function (i) { var s = statusOf(i); return '<div class="hbar" style="grid-template-columns:1fr auto auto"><span>' + esc(full(i)) + '</span><span class="n">' + fmtN(i.qty) + ' / ' + fmtN(i.minQty) + '</span><span class="badge ' + ST_LABEL[s][1] + '">' + ST_LABEL[s][0] + '</span></div>'; }).join('') : '<div class="empty" style="padding:18px">كل المواد متوفّرة ✅</div>') +
       card('fa-layer-group', 'عدد المواد حسب الصنف', bars(stats.byCategory || [], 'name', 'n'));
+  }
+
+  function arN(n) { return String(n).replace(/\d/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[d]; }); }
+  /* طباعة تقرير الاستهلاك */
+  function printUse() {
+    if (!items.length && !moves.length) { toast('لا توجد بيانات للطباعة', 'error'); return; }
+    var rec = {}; moves.forEach(function (m) { if (m.type === 'صادر' && m.recipient) rec[m.recipient] = (rec[m.recipient] || 0) + 1; });
+    var recArr = Object.keys(rec).map(function (k) { return { name: k, n: rec[k] }; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 15);
+    var needs = items.filter(function (i) { return statusOf(i) !== 'ok'; }).sort(function (a, b) { return n0(a.qty) - n0(b.qty); });
+    var top = stats.top || [], cats = stats.byCategory || [], t = [];
+    if (top.length) t.push({ title: '١) الأكثر صرفاً هذا الشهر', widths: ['10mm', '', '30mm'], columns: ['#', 'المادة', 'الكمية المصروفة'], rows: top.map(function (x, k) { return [k + 1, { text: x.name, align: 'right', bold: true }, { text: fmtN(x.qty), bold: true }]; }) });
+    if (recArr.length) t.push({ title: arN(t.length + 1) + ') أكثر المتسلِّمين (حسب عدد الوصولات)', widths: ['10mm', '', '30mm'], columns: ['#', 'المتسلِّم / الوحدة', 'عدد الوصولات'], rows: recArr.map(function (x, k) { return [k + 1, { text: x.name, align: 'right', bold: true }, { text: fmtN(x.n), bold: true }]; }) });
+    if (needs.length) t.push({ title: arN(t.length + 1) + ') مواد تحتاج إلى تزويد', widths: ['10mm', '', '24mm', '24mm', '24mm'], columns: ['#', 'المادة', 'الرصيد', 'الحدّ الأدنى', 'الحالة'], rows: needs.map(function (i, k) { var s = statusOf(i); return [k + 1, { text: full(i), align: 'right', bold: true }, { text: fmtN(i.qty), bold: true }, fmtN(i.minQty), badge(ST_LABEL[s][0], s === 'low' ? 'warning' : 'danger')]; }) });
+    if (cats.length) t.push({ title: arN(t.length + 1) + ') عدد المواد حسب الصنف', widths: ['10mm', '', '30mm'], columns: ['#', 'الصنف', 'عدد المواد'], rows: cats.map(function (x, k) { return [k + 1, { text: x.name, align: 'right', bold: true }, { text: fmtN(x.n), bold: true }]; }) });
+    if (!t.length) { toast('لا توجد بيانات استهلاك للطباعة', 'error'); return; }
+    openPw(); sendPrint({ title: 'تقرير استهلاك المخزون — التجهيز', showSection: true, sectionTitle: 'بتاريخ ' + fmtDate(new Date()),
+      stats: [{ value: fmtN(stats.receivedMonth || 0), label: '⬇️ وارد هذا الشهر' }, { value: fmtN(stats.issuedMonth || 0), label: '⬆️ صادر هذا الشهر' }, { value: needs.length, label: '⚠️ تحتاج تزويد' }],
+      tables: t, signatures: ['المسلِّم: رئيس قسم التجهيز', 'المصادقة'] });
   }
 
   /* ═══ مادة ═══ */
@@ -738,7 +756,7 @@ body.dark h4.sub{color:var(--gold-l)}
     var list = filteredItems(); if (!list.length) { toast('لا توجد مواد للطباعة', 'error'); return; } openPw();
     var low = list.filter(function (i) { return statusOf(i) === 'low'; }).length, out = list.filter(function (i) { return statusOf(i) === 'out'; }).length, f = [];
     if ($('#fCat').value) f.push($('#fCat').value); if ($('#fStatus').value) f.push(ST_LABEL[$('#fStatus').value][0]);
-    sendPrint({ title: 'جدول جرد المخزون — التجهيز', subtitle: 'Stock Inventory', sectionTitle: (f.length ? f.join(' · ') : 'كل المواد') + '  ·  بتاريخ ' + fmtDate(new Date()),
+    sendPrint({ title: 'جدول جرد المخزون — التجهيز', showSection: true, sectionTitle: (f.length ? f.join(' · ') : 'كل المواد') + '  ·  بتاريخ ' + fmtDate(new Date()),
       stats: [{ value: list.length, label: '📦 عدد المواد' }, { value: low, label: '⚠️ منخفضة' }, { value: out, label: '⛔ نافدة' }],
       tables: [{ title: '١) قائمة المواد', widths: ['8mm', '18mm', '', '30mm', '20mm', '16mm', '20mm', '22mm', '24mm'], columns: ['#', 'الرمز', 'المادة', 'الصنف', 'الرصيد', 'الوحدة', 'الحدّ الأدنى', 'المكان', 'الحالة'],
         rows: list.map(function (i, k) { var s = statusOf(i); return [k + 1, i.code, { text: full(i), align: 'right', bold: true }, i.category, { text: fmtN(i.qty), bold: true }, i.unit, fmtN(i.minQty), i.location || '—', badge(ST_LABEL[s][0], s === 'ok' ? 'success' : (s === 'low' ? 'warning' : 'danger'))]; }) }] });
@@ -746,7 +764,7 @@ body.dark h4.sub{color:var(--gold-l)}
   function printMoves() {
     var list = filteredMoves(); if (!list.length) { toast('لا توجد حركات للطباعة', 'error'); return; } openPw();
     var c = function (t) { return list.filter(function (m) { return m.type === t; }).length; };
-    sendPrint({ title: 'سجل حركات المخزون — التجهيز', subtitle: 'Stock Movements', sectionTitle: 'عدد الحركات: ' + list.length + '  ·  بتاريخ ' + fmtDate(new Date()),
+    sendPrint({ title: 'سجل حركات المخزون — التجهيز', showSection: true, sectionTitle: 'عدد الحركات: ' + list.length + '  ·  بتاريخ ' + fmtDate(new Date()),
       stats: [{ value: c('وارد'), label: '⬇️ وارد' }, { value: c('صادر'), label: '⬆️ صادر' }, { value: c('تسوية'), label: '⚖️ تسويات' }],
       tables: [{ title: '١) الحركات', widths: ['22mm', '18mm', '', '22mm', '30mm', '34mm', '24mm'], columns: ['التاريخ', 'النوع', 'المادة', 'الكمية', 'الرصيد قبل ← بعد', 'الجهة المستفيدة', 'رقم الوصل'],
         rows: list.slice(0, 600).map(function (m) { return [fmtDate(m.date), badge(m.type, m.type === 'وارد' ? 'success' : (m.type === 'صادر' ? 'warning' : 'info')), { text: m.itemName, align: 'right', bold: true }, fmtN(m.qty) + ' ' + (m.itemUnit || ''), fmtN(m.qtyBefore) + ' ← ' + fmtN(m.qtyAfter), m.recipient || '—', m.docNo || '—']; }) }] });
@@ -781,7 +799,13 @@ body.dark h4.sub{color:var(--gold-l)}
   }
 
   /* ═══ الأحداث ═══ */
+  function goBack() {
+    var ref = ''; try { ref = document.referrer || ''; } catch (e) {}
+    if (ref && ref.indexOf(location.origin) === 0 && ref.indexOf('/pages/supplies') === -1 && history.length > 1) { history.back(); return; }
+    location.href = '/';
+  }
   function bind() {
+    $('#backBtn').addEventListener('click', goBack);
     $('#themeBtn').addEventListener('click', function () { var d = document.body.classList.toggle('dark'); try { localStorage.setItem('theme', d ? 'dark' : 'light'); } catch (e) {} this.innerHTML = '<i class="fas ' + (d ? 'fa-sun' : 'fa-moon') + '"></i>'; });
     $$('.tab').forEach(function (t) { t.addEventListener('click', function () { $$('.tab').forEach(function (x) { x.classList.remove('on'); }); $$('.panel').forEach(function (x) { x.classList.remove('on'); }); t.classList.add('on'); $('#panel-' + t.getAttribute('data-tab')).classList.add('on'); }); });
     ['#fSearch', '#fCat', '#fStatus'].forEach(function (s) { $(s).addEventListener(s === '#fSearch' ? 'input' : 'change', renderStock); });
@@ -797,7 +821,7 @@ body.dark h4.sub{color:var(--gold-l)}
     $('#mv_qty').addEventListener('input', prevMove); $('#mvTypes').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) setMoveType(b.getAttribute('data-t')); });
     $('#is_add').addEventListener('click', function () { $('#isLines').insertAdjacentHTML('beforeend', lineHtml()); });
     $('#isLines').addEventListener('click', function (e) { var b = e.target.closest('.is-rm'); if (b) { var rows = $$('#isLines .is-line'); if (rows.length > 1) b.closest('.is-line').remove(); else { rows[0].querySelector('.is-item').value = ''; rows[0].querySelector('.is-qty').value = ''; } } });
-    $('#printStock').addEventListener('click', printStock); $('#printMoves').addEventListener('click', printMoves); $('#csvStock').addEventListener('click', csvStock);
+    $('#printStock').addEventListener('click', printStock); $('#printUse').addEventListener('click', printUse); $('#printMoves').addEventListener('click', printMoves); $('#csvStock').addEventListener('click', csvStock);
     $$('[data-close]').forEach(function (b) { b.addEventListener('click', function () { closeModal(b.getAttribute('data-close')); }); });
     $$('.overlay').forEach(function (o) { o.addEventListener('mousedown', function (e) { if (e.target === o && o.id !== 'moveModal' && o.id !== 'issueModal' && o.id !== 'itemModal') closeModal(o.id); }); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') $$('.overlay.on').forEach(function (o) { o.classList.remove('on'); }); });
