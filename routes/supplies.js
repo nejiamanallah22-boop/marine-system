@@ -18,7 +18,7 @@ const router = express.Router();
 let authenticateAccessToken, csrfProtection, normalizeRole = r => String(r || ''), addLog = async () => {};
 let appRef = null;
 const csrf = (req, res, next) => csrfProtection(req, res, next);
-const SERVER_VERSION = 'supplies-v4';
+const SERVER_VERSION = 'supplies-v6';
 
 const WRITE_ROLES = ['admin', 'manager', 'editor', 'maintenance_unit'];
 const DELETE_ROLES = ['admin', 'manager'];
@@ -71,6 +71,8 @@ const moveSchema = new mongoose.Schema({
   rcvId: { type: String, default: '', maxlength: 30 }, rcvUnit: { type: String, default: '', maxlength: 120 },
   date: { type: Date, default: Date.now, index: true },
   note: { type: String, default: '', maxlength: 300 },
+  edited: { type: Boolean, default: false },
+  edits: { type: [{ at: Date, by: String, what: String, _id: false }], default: [] },
   by: String, byId: String
 }, { timestamps: true, collection: 'supply_moves' });
 
@@ -168,7 +170,9 @@ router.post('/items/bulk', csrf, async (req, res) => {
       let q = row && row.qty !== undefined && row.qty !== '' && row.qty !== null ? num(row.qty) : defQty;
       if (Number.isNaN(q) || q < 0) q = defQty;
       if (await Item.findOne({ name: base.data.name, variant }).lean()) { skipped.push(variant); continue; }
-      const doc = await createItem(req, { ...base.data, variant, qty: q });
+      let mq = base.data.minQty;
+      if (row && row.minQty !== undefined && row.minQty !== '' && row.minQty !== null) { const x = num(row.minQty); if (!Number.isNaN(x) && x >= 0) mq = x; }
+      const doc = await createItem(req, { ...base.data, variant, qty: q, minQty: mq });
       if (q > 0) await Move.create({ item: doc._id, itemCode: doc.code, itemName: doc.name + ' — ' + variant, itemUnit: doc.unit, type: 'وارد', qty: q, qtyBefore: 0, qtyAfter: q, note: 'رصيد افتتاحي', by: byUser(req), byId: req.user.id, date: new Date() });
       created.push({ variant, code: doc.code });
     }
@@ -288,6 +292,142 @@ router.get('/moves', async (req, res) => {
     if (req.query.q) { const r = new RegExp(esc(str(req.query.q, 60)), 'i'); q.$or = [{ itemName: r }, { recipient: r }, { docNo: r }, { itemCode: r }]; }
     res.json(await Move.find(q).sort({ date: -1, createdAt: -1 }).limit(Math.min(parseInt(req.query.limit, 10) || 500, 2000)).lean());
   } catch (e) { fail(res, e, 'moves list'); }
+});
+
+/* ───────────── تعديل / حذف الحركات والوصولات (مع إعادة حساب الرصيد) ───────────── */
+/** أثر الحركة على الرصيد (موجب = زاد المخزون) */
+const effectOf = m => m.type === 'وارد' ? m.qty : (m.type === 'صادر' ? -m.qty : (m.qtyAfter - m.qtyBefore));
+/** تعديل رصيد مادة بمقدار delta بشكل ذرّي، ولا يسمح بالسالب */
+async function adjustStock(req, itemId, delta) {
+  if (!itemId || !delta) return true;
+  const cond = delta < 0 ? { _id: itemId, qty: { $gte: -delta } } : { _id: itemId };
+  const r = await Item.findOneAndUpdate(cond, { $inc: { qty: delta }, $set: { updatedBy: byUser(req) } }, { new: true });
+  return !!r;
+}
+async function itemExists(id) { return !!(id && await Item.exists({ _id: id })); }
+const snap = m => ({ type: m.type, item: m.itemName, code: m.itemCode, qty: m.qty, docNo: m.docNo, recipient: m.recipient, date: m.date });
+function rcvFrom(b) {
+  const r = { rcvName: str(b.firstName, 60), rcvSurname: str(b.lastName, 60), rcvId: str(b.personalId, 30).replace(/\s+/g, ''), rcvUnit: str(b.unit, 120) };
+  if (!(r.rcvName || r.rcvSurname || r.rcvId || r.rcvUnit)) return { none: true };
+  if (!r.rcvName) return { err: 'الاسم مطلوب' }; if (!r.rcvSurname) return { err: 'اللقب مطلوب' };
+  if (!r.rcvId) return { err: 'الرقم الشخصي مطلوب' }; if (!r.rcvUnit) return { err: 'الوحدة الحالية مطلوبة' };
+  return { data: { ...r, recipient: (r.rcvName + ' ' + r.rcvSurname + ' — ' + r.rcvUnit).slice(0, 150) } };
+}
+const editMark = (req, what) => ({ at: new Date(), by: byUser(req), what });
+
+/* تعديل حركة واحدة: الكمية، التاريخ، الملاحظة، رقم الوصل، بيانات المتسلِّم */
+router.put('/moves/:id', csrf, async (req, res) => {
+  try {
+    if (!canWrite(req)) return res.status(403).json({ error: 'ليس لديك صلاحية التعديل' });
+    if (!isOid(req.params.id)) return res.status(400).json({ error: 'معرّف غير صالح' });
+    const m = await Move.findById(req.params.id).lean(); if (!m) return res.status(404).json({ error: 'الحركة غير موجودة' });
+    const b = req.body || {}, set = {}, notes = [];
+    if (b.date !== undefined) { const d = parseDate(b.date); if (!d) return res.status(400).json({ error: 'التاريخ غير صالح' }); set.date = d; notes.push('التاريخ'); }
+    if (b.note !== undefined) { set.note = str(b.note, 300); notes.push('الملاحظة'); }
+    if (b.docNo !== undefined) { set.docNo = str(b.docNo, 60); notes.push('رقم الوصل'); }
+    const rc = rcvFrom(b);
+    if (rc.err) return res.status(400).json({ error: rc.err });
+    if (rc.data) { Object.assign(set, rc.data); notes.push('بيانات المتسلِّم'); }
+    else if (b.recipient !== undefined) {
+      const r = str(b.recipient, 150); if (m.type === 'صادر' && !r) return res.status(400).json({ error: 'الجهة المستفيدة مطلوبة' });
+      set.recipient = r; notes.push('الجهة');
+    }
+    let delta = 0;
+    if (b.qty !== undefined && Number(b.qty) !== m.qty) {
+      if (m.type === 'تسوية') return res.status(400).json({ error: 'لا يمكن تعديل كمية حركة تسوية — احذفها وسجّل تسوية جديدة' });
+      const q = num(b.qty); if (Number.isNaN(q) || q <= 0) return res.status(400).json({ error: 'الكمية غير صالحة' });
+      delta = m.type === 'وارد' ? (q - m.qty) : -(q - m.qty);
+      if (!(await itemExists(m.item))) return res.status(409).json({ error: 'المادة المرتبطة بهذه الحركة لم تعد موجودة، لا يمكن تعديل الكمية' });
+      if (!(await adjustStock(req, m.item, delta))) return res.status(409).json({ error: m.type === 'صادر' ? 'الرصيد الحالي لا يكفي لزيادة الكمية المصروفة' : 'لا يمكن تخفيض الكمية الواردة: الرصيد الحالي أقل من الفرق' });
+      set.qty = q; set.qtyAfter = m.type === 'وارد' ? m.qtyBefore + q : m.qtyBefore - q; notes.push('الكمية ' + m.qty + '←' + q);
+    }
+    if (!notes.length) return res.json({ ok: true, unchanged: true });
+    try {
+      await Move.updateOne({ _id: m._id }, { $set: { ...set, edited: true }, $push: { edits: editMark(req, notes.join('، ')) } });
+    } catch (e) { if (delta) await adjustStock(req, m.item, -delta).catch(() => {}); throw e; }
+    await logAct(req, 'update', 'supply-move', m._id, (m.docNo || '') + ' ' + m.itemName, { before: snap(m), changed: notes, qtyDelta: delta });
+    res.json({ ok: true });
+  } catch (e) { fail(res, e, 'move update'); }
+});
+
+/* حذف حركة واحدة مع عكس أثرها على الرصيد */
+router.delete('/moves/:id', csrf, async (req, res) => {
+  try {
+    if (!canDelete(req)) return res.status(403).json({ error: 'الحذف للمسؤول أو المدير فقط' });
+    if (!isOid(req.params.id)) return res.status(400).json({ error: 'معرّف غير صالح' });
+    const m = await Move.findById(req.params.id).lean(); if (!m) return res.status(404).json({ error: 'الحركة غير موجودة' });
+    if (await itemExists(m.item)) {
+      if (!(await adjustStock(req, m.item, -effectOf(m)))) return res.status(409).json({ error: 'لا يمكن حذف هذه الحركة: عكس أثرها يجعل رصيد المادة سالباً (تمّ صرف الكمية بحركات لاحقة)' });
+    }
+    await Move.deleteOne({ _id: m._id });
+    await logAct(req, 'delete', 'supply-move', m._id, (m.docNo || '') + ' ' + m.itemName, { deleted: snap(m), stockReverted: effectOf(m) * -1 });
+    res.json({ ok: true });
+  } catch (e) { fail(res, e, 'move delete'); }
+});
+
+/* تعديل وصل سحب كامل: بيانات المتسلِّم، التاريخ، الملاحظة، رقم الوصل، كميات الأسطر، حذف أسطر */
+router.put('/vouchers/:docNo', csrf, async (req, res) => {
+  const applied = [];
+  try {
+    if (!canWrite(req)) return res.status(403).json({ error: 'ليس لديك صلاحية التعديل' });
+    const docNo = str(req.params.docNo, 60); const b = req.body || {};
+    const lines = await Move.find({ docNo, type: 'صادر' }).lean(); if (!lines.length) return res.status(404).json({ error: 'الوصل غير موجود' });
+    const rc = rcvFrom(b); if (rc.err) return res.status(400).json({ error: rc.err }); if (rc.none) return res.status(400).json({ error: 'بيانات المتسلِّم مطلوبة' });
+    const date = b.date !== undefined ? parseDate(b.date) : null; if (b.date !== undefined && !date) return res.status(400).json({ error: 'التاريخ غير صالح' });
+    const newNo = b.newDocNo !== undefined ? str(b.newDocNo, 60) : docNo; if (!newNo) return res.status(400).json({ error: 'رقم الوصل مطلوب' });
+    if (newNo !== docNo && await Move.exists({ docNo: newNo })) return res.status(409).json({ error: 'رقم الوصل «' + newNo + '» مستعمل في وصل آخر' });
+    const byId = new Map(lines.map(l => [String(l._id), l]));
+    const remove = (Array.isArray(b.remove) ? b.remove : []).map(String).filter(id => byId.has(id));
+    const qtys = new Map((Array.isArray(b.lines) ? b.lines : []).filter(l => l && byId.has(String(l.id)) && !remove.includes(String(l.id))).map(l => [String(l.id), num(l.qty)]));
+    if (remove.length >= lines.length) return res.status(400).json({ error: 'لا يمكن حذف كل الأسطر — استعمل «حذف الوصل»' });
+    for (const [, q] of qtys) if (Number.isNaN(q) || q <= 0) return res.status(400).json({ error: 'كمية غير صالحة' });
+    const changes = [], delMoves = [], updMoves = [];
+    /* المرحلة 1: كل تعديلات المخزون (مع إمكانية التراجع) — لا نلمس الحركات قبل نجاحها كلها */
+    for (const id of remove) {
+      const l = byId.get(id);
+      if (await itemExists(l.item)) { if (!(await adjustStock(req, l.item, l.qty))) throw Object.assign(new Error('x'), { rollback: true, msg: 'تعذّر إرجاع الكمية للمخزون' }); applied.push({ item: l.item, delta: l.qty }); }
+      delMoves.push(l._id); changes.push('حذف سطر: ' + l.itemName);
+    }
+    for (const [id, q] of qtys) {
+      const l = byId.get(id); if (q === l.qty) continue;
+      const delta = -(q - l.qty);
+      if (!(await itemExists(l.item))) throw Object.assign(new Error('x'), { rollback: true, msg: 'المادة «' + l.itemName + '» لم تعد موجودة' });
+      if (!(await adjustStock(req, l.item, delta))) throw Object.assign(new Error('x'), { rollback: true, msg: 'الرصيد لا يكفي لزيادة كمية «' + l.itemName + '»' });
+      applied.push({ item: l.item, delta }); updMoves.push({ id: l._id, qty: q, qtyAfter: l.qtyBefore - q }); changes.push(l.itemName + ': ' + l.qty + '←' + q);
+    }
+    /* المرحلة 2: كتابة الحركات */
+    for (const id of delMoves) await Move.deleteOne({ _id: id });
+    for (const u of updMoves) await Move.updateOne({ _id: u.id }, { $set: { qty: u.qty, qtyAfter: u.qtyAfter } });
+    const hdr = { ...rc.data, docNo: newNo, note: b.note !== undefined ? str(b.note, 300) : undefined }; if (date) hdr.date = date; if (hdr.note === undefined) delete hdr.note;
+    await Move.updateMany({ docNo, type: 'صادر' }, { $set: { ...hdr, edited: true }, $push: { edits: editMark(req, 'تعديل الوصل') } });
+    await logAct(req, 'update', 'supply-voucher', newNo, newNo, { before: lines.map(snap), changed: changes, header: { ...rc.data, docNo: newNo } });
+    res.json({ ok: true, docNo: newNo });
+  } catch (e) {
+    for (const a of applied.reverse()) await adjustStock(req, a.item, -a.delta).catch(() => {});
+    if (e && e.rollback) return res.status(409).json({ error: e.msg });
+    fail(res, e, 'voucher update');
+  }
+});
+
+/* حذف وصل كامل مع إرجاع كل الكميات للمخزون */
+router.delete('/vouchers/:docNo', csrf, async (req, res) => {
+  const applied = [];
+  try {
+    if (!canDelete(req)) return res.status(403).json({ error: 'الحذف للمسؤول أو المدير فقط' });
+    const docNo = str(req.params.docNo, 60);
+    const lines = await Move.find({ docNo, type: 'صادر' }).lean(); if (!lines.length) return res.status(404).json({ error: 'الوصل غير موجود' });
+    for (const l of lines) {
+      if (!(await itemExists(l.item))) continue;
+      if (!(await adjustStock(req, l.item, l.qty))) throw new Error('stock revert failed');
+      applied.push({ item: l.item, delta: l.qty });
+    }
+    await Move.deleteMany({ docNo, type: 'صادر' });
+    await logAct(req, 'delete', 'supply-voucher', docNo, docNo, { deleted: lines.map(snap) });
+    res.json({ ok: true, removed: lines.length });
+  } catch (e) {
+    for (const a of applied.reverse()) await adjustStock(req, a.item, -a.delta).catch(() => {});
+    fail(res, e, 'voucher delete');
+  }
 });
 
 router.get('/stats', async (req, res) => {
