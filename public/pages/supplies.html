@@ -346,7 +346,7 @@ body.dark h4.sub{color:var(--gold-l)}
   <div class="m-head"><h3><i class="fas fa-box"></i><span id="imTitle">مادة جديدة</span></h3><button class="m-x" data-close="itemModal" aria-label="إغلاق"><i class="fas fa-xmark"></i></button></div>
   <div class="m-body"><div class="fgrid">
     <div class="fg full"><label>اسم المادة <span class="req">*</span></label><input class="fc" id="i_name" maxlength="120" list="nameList" placeholder="مثال: ظرف، ورق A4، قلم حبر جاف…"></div>
-    <div class="fg"><label id="i_variantL">النوع / المقاس / اللون</label><input class="fc" id="i_variant" maxlength="60" placeholder="كبير، متوسط، أزرق، A4…"></div>
+    <div class="fg"><label id="i_variantL">النوع / المقاس / اللون</label><input class="fc" id="i_variant" maxlength="500" placeholder="كبير، متوسط، أزرق، A4…"><small id="i_variantH" style="color:var(--t3);font-size:11.5px;line-height:1.6">لعدّة مقاسات بنفس الاسم افصل بينها بفاصلة: <b>40, 41, 42</b> — ومع الكمية لكل مقاس: <b>40:5, 41:8, 42:3</b></small></div>
     <div class="fg"><label>الصنف</label><select class="fc" id="i_cat"></select></div>
     <div class="fg"><label>وحدة القياس</label><input class="fc" id="i_unit" maxlength="30" list="unitList"></div>
     <div class="fg" id="i_qtyBox"><label>الكمية الحالية (رصيد افتتاحي)</label><input class="fc" type="number" min="0" step="any" id="i_qty" value="0"></div>
@@ -681,7 +681,22 @@ body.dark h4.sub{color:var(--gold-l)}
     var c = $('#i_cat').value === CLOTH; $('#i_variantL').textContent = c ? 'المقاس / اللون' : 'النوع / المقاس / اللون';
     $('#i_variant').placeholder = c ? 'مقاس 42، L، أزرق داكن…' : 'كبير، متوسط، أزرق، A4…';
   }
+  async function saveMulti(parts) {
+    var name = $('#i_name').value.trim(); if (!name) { toast('اسم المادة مطلوب', 'error'); return; }
+    var variants = parts.map(function (s) { var m = /^(.*?)\s*[:=]\s*(\d+(?:[.,]\d+)?)$/.exec(s); return m && m[1] ? { variant: m[1].trim(), qty: m[2].replace(',', '.') } : { variant: s }; });
+    var d = { name: name, variants: variants, category: $('#i_cat').value, unit: $('#i_unit').value.trim(), minQty: $('#i_min').value, location: $('#i_loc').value.trim(), supplier: $('#i_sup').value.trim(), note: $('#i_note').value.trim(), qty: $('#i_qty').value };
+    $('#i_save').disabled = true;
+    try {
+      var r = await api('POST', '/items/bulk', d);
+      toast('تمت إضافة ' + r.created.length + ' مقاس/نوع لـ «' + name + '»' + (r.skipped && r.skipped.length ? ' — تم تجاوز الموجود: ' + r.skipped.join('، ') : ''), 'success');
+      closeModal('itemModal'); await loadAll();
+    } catch (e) { toast(e.message, 'error'); } finally { $('#i_save').disabled = false; }
+  }
   async function saveItem() {
+    var rawV = $('#i_variant').value;
+    var parts = rawV.split(/[,،;؛\n]+/).map(function (s) { return s.trim(); }).filter(Boolean);
+    var multi = !editingItem && (parts.length > 1 || (parts.length === 1 && /[:=]\s*\d+([.,]\d+)?$/.test(parts[0])));
+    if (multi) return saveMulti(parts);
     var d = { name: $('#i_name').value.trim(), variant: $('#i_variant').value.trim(), category: $('#i_cat').value, unit: $('#i_unit').value.trim(), minQty: $('#i_min').value, location: $('#i_loc').value.trim(), supplier: $('#i_sup').value.trim(), note: $('#i_note').value.trim() };
     if (!d.name) { toast('اسم المادة مطلوب', 'error'); return; }
     if (!editingItem) d.qty = $('#i_qty').value;
