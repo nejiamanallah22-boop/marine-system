@@ -18,7 +18,7 @@ const router = express.Router();
 let authenticateAccessToken, csrfProtection, normalizeRole = r => String(r || ''), addLog = async () => {};
 let appRef = null;
 const csrf = (req, res, next) => csrfProtection(req, res, next);
-const SERVER_VERSION = 'supplies-v1';
+const SERVER_VERSION = 'supplies-v3';
 
 const WRITE_ROLES = ['admin', 'manager', 'editor', 'maintenance_unit'];
 const DELETE_ROLES = ['admin', 'manager'];
@@ -26,8 +26,8 @@ const roleOf = req => normalizeRole(req.user && req.user.role);
 const canWrite = req => WRITE_ROLES.includes(roleOf(req));
 const canDelete = req => DELETE_ROLES.includes(roleOf(req));
 
-const CATEGORIES = ['الورق', 'الأقلام والكتابة', 'الطباعة والحبر', 'التدبيس والتثبيت', 'الأدوات المكتبية', 'الأظرف', 'الملفات والحفظ', 'أخرى'];
-const UNITS = ['قطعة', 'علبة', 'رزمة', 'كرتونة', 'لفّة', 'خرطوشة', 'زوج', 'دفتر', 'لتر'];
+const CATEGORIES = ['الورق', 'الأقلام والكتابة', 'الطباعة والحبر', 'التدبيس والتثبيت', 'الأدوات المكتبية', 'الأظرف', 'الملفات والحفظ', 'الملابس والأزياء', 'أخرى'];
+const UNITS = ['قطعة', 'علبة', 'رزمة', 'كرتونة', 'لفّة', 'خرطوشة', 'زوج', 'دفتر', 'لتر', 'بدلة', 'طقم'];
 const MOVE_TYPES = ['وارد', 'صادر', 'تسوية'];
 
 /* مواد جاهزة للإضافة بضغطة واحدة: [الاسم، الصنف، النوع/المقاس، الوحدة، الحدّ الأدنى] */
@@ -39,7 +39,11 @@ const DEFAULTS = [
   ['دبّاسة (قرافاز)', 'التدبيس والتثبيت', '', 'قطعة', 5], ['أسلاك تدبيس (أقراف)', 'التدبيس والتثبيت', '', 'علبة', 20], ['مشابك أوراق', 'التدبيس والتثبيت', '', 'علبة', 10], ['مثقّب أوراق', 'التدبيس والتثبيت', '', 'قطعة', 3], ['ملقط أوراق', 'التدبيس والتثبيت', '', 'علبة', 5],
   ['مسطرة 30 سم', 'الأدوات المكتبية', '', 'قطعة', 10], ['مقص', 'الأدوات المكتبية', '', 'قطعة', 5], ['شريط لاصق', 'الأدوات المكتبية', '', 'لفّة', 20], ['صمغ', 'الأدوات المكتبية', '', 'قطعة', 10], ['ختّام / وسادة حبر', 'الأدوات المكتبية', '', 'قطعة', 3],
   ['ظرف', 'الأظرف', 'كبير', 'علبة', 5], ['ظرف', 'الأظرف', 'متوسط', 'علبة', 5], ['ظرف', 'الأظرف', 'صغير', 'علبة', 5],
-  ['ملف بلاستيكي', 'الملفات والحفظ', '', 'قطعة', 50], ['حافظة أرشيف (Classeur)', 'الملفات والحفظ', '', 'قطعة', 10], ['علبة أرشيف', 'الملفات والحفظ', '', 'قطعة', 10]
+  ['ملف بلاستيكي', 'الملفات والحفظ', '', 'قطعة', 50], ['حافظة أرشيف (Classeur)', 'الملفات والحفظ', '', 'قطعة', 10], ['علبة أرشيف', 'الملفات والحفظ', '', 'قطعة', 10],
+  ['بدلة عمل (زي ميداني)', 'الملابس والأزياء', '', 'بدلة', 5], ['قميص', 'الملابس والأزياء', '', 'قطعة', 10], ['سروال', 'الملابس والأزياء', '', 'قطعة', 10],
+  ['سترة', 'الملابس والأزياء', '', 'قطعة', 5], ['معطف مطر', 'الملابس والأزياء', '', 'قطعة', 5], ['سترة نجاة', 'الملابس والأزياء', '', 'قطعة', 5],
+  ['قبعة (كاسكيت)', 'الملابس والأزياء', '', 'قطعة', 10], ['حذاء', 'الملابس والأزياء', '', 'زوج', 10], ['جوارب', 'الملابس والأزياء', '', 'زوج', 20],
+  ['حزام', 'الملابس والأزياء', '', 'قطعة', 10], ['قفازات', 'الملابس والأزياء', '', 'زوج', 10], ['ربطة عنق', 'الملابس والأزياء', '', 'قطعة', 5]
 ];
 
 const itemSchema = new mongoose.Schema({
@@ -63,6 +67,8 @@ const moveSchema = new mongoose.Schema({
   qty: Number, qtyBefore: Number, qtyAfter: Number,
   recipient: { type: String, default: '', maxlength: 150 },
   docNo: { type: String, default: '', maxlength: 60 },
+  rcvName: { type: String, default: '', maxlength: 60 }, rcvSurname: { type: String, default: '', maxlength: 60 },
+  rcvId: { type: String, default: '', maxlength: 30 }, rcvUnit: { type: String, default: '', maxlength: 120 },
   date: { type: Date, default: Date.now, index: true },
   note: { type: String, default: '', maxlength: 300 },
   by: String, byId: String
@@ -212,7 +218,19 @@ router.post('/issue', csrf, async (req, res) => {
   try {
     if (!canWrite(req)) return res.status(403).json({ error: 'ليس لديك صلاحية الصرف' });
     const b = req.body || {};
-    const recipient = str(b.recipient, 150); if (!recipient) return res.status(400).json({ error: 'الجهة المستفيدة مطلوبة' });
+    /* بيانات المتسلِّم: الاسم + اللقب + الرقم الشخصي + الوحدة الحالية (كلها إلزامية) */
+    const rcv = { rcvName: str(b.firstName, 60), rcvSurname: str(b.lastName, 60), rcvId: str(b.personalId, 30).replace(/\s+/g, ''), rcvUnit: str(b.unit, 120) };
+    const hasRcv = rcv.rcvName || rcv.rcvSurname || rcv.rcvId || rcv.rcvUnit;
+    let recipient;
+    if (hasRcv) {
+      if (!rcv.rcvName) return res.status(400).json({ error: 'الاسم مطلوب' });
+      if (!rcv.rcvSurname) return res.status(400).json({ error: 'اللقب مطلوب' });
+      if (!rcv.rcvId) return res.status(400).json({ error: 'الرقم الشخصي مطلوب' });
+      if (!rcv.rcvUnit) return res.status(400).json({ error: 'الوحدة الحالية مطلوبة' });
+      recipient = (rcv.rcvName + ' ' + rcv.rcvSurname + ' — ' + rcv.rcvUnit).slice(0, 150);
+    } else {
+      recipient = str(b.recipient, 150); if (!recipient) return res.status(400).json({ error: 'بيانات المتسلِّم مطلوبة (الاسم، اللقب، الرقم الشخصي، الوحدة)' });
+    }
     const date = parseDate(b.date); if (!date) return res.status(400).json({ error: 'التاريخ غير صالح' });
     const lines = (Array.isArray(b.lines) ? b.lines : []).slice(0, 60).filter(l => l && isOid(l.itemId) && num(l.qty) > 0);
     if (!lines.length) return res.status(400).json({ error: 'أضف مادة واحدة على الأقل' });
@@ -222,7 +240,7 @@ router.post('/issue', csrf, async (req, res) => {
     const docNo = str(b.docNo, 60) || ('ص-' + String(date.getFullYear()).slice(2) + '-' + Date.now().toString().slice(-6));
     for (const l of lines) {
       const it = map.get(String(l.itemId));
-      const r = await applyMove(req, it, 'صادر', num(l.qty), { recipient, docNo, date, note: str(b.note, 300) });
+      const r = await applyMove(req, it, 'صادر', num(l.qty), { recipient, ...rcv, docNo, date, note: str(b.note, 300) });
       if (!r) throw Object.assign(new Error('stock changed'), { stock: it.name });
       done.push({ it, qty: num(l.qty), mv: r.move._id });
     }
