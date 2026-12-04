@@ -295,6 +295,9 @@ tr.is-out{box-shadow:inset -4px 0 0 var(--bad)}tr.is-low{box-shadow:inset -4px 0
 .ib.in{background:var(--ok-bg);color:var(--ok)}.ib.out{background:var(--warn-bg);color:var(--warn)}
 .mt-in{color:var(--ok)}.mt-out{color:var(--warn)}.mt-adj{color:var(--info)}
 .modal.md{max-width:640px}
+.netbar{display:none;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 14px;padding:10px 14px;border-radius:12px;background:var(--warn-bg);border:1.5px solid var(--warn);color:var(--warn);font-size:13px;font-weight:800}
+.netbar.on{display:flex}.netbar .sp{flex:1}.netbar button{border:0;background:var(--warn);color:#fff;border-radius:8px;padding:6px 14px;font:800 12.5px var(--font);cursor:pointer}
+.netbar.ok{background:var(--ok-bg);border-color:var(--ok);color:var(--ok)}
 .vl-row{display:grid;grid-template-columns:1fr 110px 38px;gap:8px;align-items:center;padding:7px 12px;border-bottom:1px solid var(--line-2)}
 .vl-row .nm{font-weight:800;font-size:13.5px}.vl-row .nm small{display:block;color:var(--t3);font-weight:700;font-size:11px}
 .vl-row.gone{opacity:.45;background:var(--bad-bg)}.vl-row.gone .nm{text-decoration:line-through}
@@ -497,6 +500,7 @@ body.dark h4.sub{color:var(--gold-l)}
       <div class="h-text"><h1>التجهيز</h1><p>مخزون المواد المكتبية والمستلزمات والملابس والأزياء — الورق، الأقلام، الحبر، الأظرف، الزي…</p></div>
     </div>
     <div class="h-actions">
+      <button class="btn btn-ghost" id="refreshBtn" title="تحديث المعطيات" style="padding:11px 15px"><i class="fas fa-rotate"></i></button>
       <button class="btn btn-ghost" id="themeBtn" title="الوضع الليلي" style="padding:11px 15px"><i class="fas fa-moon"></i></button>
       <button class="btn btn-ghost" id="issueBtn"><i class="fas fa-file-signature"></i><span>وصل سحب</span></button>
       <button class="btn btn-gold" id="addItemBtn"><i class="fas fa-plus"></i><span>مادة جديدة</span></button>
@@ -513,6 +517,7 @@ body.dark h4.sub{color:var(--gold-l)}
     <button class="tab" data-tab="use"><i class="fas fa-chart-column"></i> الاستهلاك</button>
   </nav>
 
+  <div class="netbar" id="netBar" role="status" aria-live="polite"><i class="fas fa-wifi"></i><span id="netMsg"></span><span class="sp"></span><button type="button" id="netRetry"><i class="fas fa-rotate"></i> إعادة المحاولة الآن</button></div>
   <section class="panel on" id="panel-stock">
     <div class="filters">
       <div class="search"><i class="fas fa-search"></i><input id="fSearch" placeholder="بحث: اسم المادة، النوع، الرمز، مكان التخزين…" aria-label="بحث"></div>
@@ -582,15 +587,23 @@ body.dark h4.sub{color:var(--gold-l)}
   function getToken() { try { return localStorage.getItem('marine_token') || localStorage.getItem('authToken') || localStorage.getItem('token') || ''; } catch (e) { return ''; } }
   function getCsrf() { try { var m = document.cookie.match(/marine_csrf=([^;]+)/); return m ? decodeURIComponent(m[1]) : ''; } catch (e) { return ''; } }
   function authFail() { $('#authGate').classList.add('on'); }
-  async function api(method, path, body) {
+  var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+  async function api(method, path, body, noRetry) {
     var h = { 'Accept': 'application/json', 'Authorization': 'Bearer ' + getToken() };
     if (body) h['Content-Type'] = 'application/json';
     if (method !== 'GET') h['X-CSRF-Token'] = getCsrf();
-    var res = await fetch('/api/supplies' + path, { method: method, headers: h, credentials: 'include', body: body ? JSON.stringify(body) : undefined });
-    if (res.status === 401) { authFail(); throw new Error('انتهت الجلسة'); }
-    var j = await res.json().catch(function () { return {}; });
-    if (!res.ok) { var e = new Error(j.error || ('خطأ ' + res.status)); e.status = res.status; e.data = j; throw e; }
-    return j;
+    var tries = (method === 'GET' && !noRetry) ? 4 : 1;                       /* القراءة تُعاد تلقائياً عند انقطاع عابر */
+    for (var k = 1; k <= tries; k++) {
+      var res, ctl = ('AbortController' in window) ? new AbortController() : null, tm = ctl && setTimeout(function () { ctl.abort(); }, 30000);
+      try { res = await fetch('/api/supplies' + path, { method: method, headers: h, credentials: 'include', body: body ? JSON.stringify(body) : undefined, signal: ctl ? ctl.signal : undefined }); }
+      catch (netErr) { if (tm) clearTimeout(tm); if (k < tries) { await sleep(1200 * k); continue; } var ne = new Error('تعذّر الاتصال بالخادم'); ne.transient = true; throw ne; }
+      if (tm) clearTimeout(tm);
+      if (res.status === 401) { authFail(); throw new Error('انتهت الجلسة'); }
+      if ((res.status >= 500 || res.status === 429) && k < tries) { await sleep(1500 * k); continue; }
+      var j = await res.json().catch(function () { return {}; });
+      if (!res.ok) { var e = new Error(j.error || ('خطأ ' + res.status)); e.status = res.status; e.data = j; e.transient = res.status >= 500 || res.status === 429; throw e; }
+      return j;
+    }
   }
   function openModal(id) { $('#' + id).classList.add('on'); }
   function closeModal(id) { $('#' + id).classList.remove('on'); }
@@ -600,18 +613,35 @@ body.dark h4.sub{color:var(--gold-l)}
   var ST_LABEL = { ok: ['متوفّر', 'b-ok'], low: ['منخفض', 'b-warn'], out: ['نافد', 'b-bad'] };
 
   /* ═══ التحميل ═══ */
+  var lastOk = 0, retryTimer = null, firstLoad = true;
+  function netBar(msg, ok) { var b = $('#netBar'); if (!msg) { b.classList.remove('on', 'ok'); return; } b.classList.add('on'); b.classList.toggle('ok', !!ok); $('#netMsg').textContent = msg; $('#netRetry').style.display = ok ? 'none' : ''; }
+  function cacheSave() { try { sessionStorage.setItem('sup_cache_v2', JSON.stringify({ items: items, stats: stats, at: Date.now() })); } catch (e) {} }
+  function cacheLoad() { try { var c = JSON.parse(sessionStorage.getItem('sup_cache_v2') || 'null'); if (c && Array.isArray(c.items)) { items = c.items; stats = c.stats || {}; return c.at; } } catch (e) {} return 0; }
   async function loadAll() {
-    try {
-      var r = await Promise.all([api('GET', '/items'), api('GET', '/moves?limit=1000'), api('GET', '/stats')]);
-      items = r[0]; moves = r[1]; stats = r[2];
-    } catch (e) {
-      if (e.status === 403) { var g = $('#authGate'); g.querySelector('h2').textContent = 'غير مصرّح لك بدخول هذه الصفحة'; g.querySelector('p').textContent = 'صفحة التجهيز غير مفعّلة لحسابك. اطلب من مسؤول النظام منحك الصلاحية من «إدارة المستخدمين».'; g.classList.add('on'); return; }
-      if (e.status === 404) toast('⚠️ مسارات التجهيز غير مفعّلة على السيرفر: ارفع routes/supplies.js وسجّله في server.js', 'error');
-      else if (e.message !== 'انتهت الجلسة') toast(e.message, 'error');
-      items = []; moves = []; stats = {};
+    clearTimeout(retryTimer);
+    var res = await Promise.all([api('GET', '/items').then(function (v) { return { v: v }; }, function (e) { return { e: e }; }),
+      api('GET', '/moves?limit=1000').then(function (v) { return { v: v }; }, function (e) { return { e: e }; }),
+      api('GET', '/stats').then(function (v) { return { v: v }; }, function (e) { return { e: e }; })]);
+    var fatal = res.map(function (x) { return x.e; }).filter(function (e) { return e && !e.transient; })[0];
+    if (fatal) {
+      if (fatal.status === 403) { var g = $('#authGate'); g.querySelector('h2').textContent = 'غير مصرّح لك بدخول هذه الصفحة'; g.querySelector('p').textContent = 'صفحة التجهيز غير مفعّلة لحسابك. اطلب من مسؤول النظام منحك الصلاحية من لوحة المستخدمين.'; g.style.display = 'flex'; }
+      else if (fatal.status === 404) toast('⚠️ مسارات التجهيز غير مفعّلة على السيرفر: ارفع routes/supplies.js وسجّله في server.js', 'error');
+      else if (fatal.message !== 'انتهت الجلسة') toast(fatal.message, 'error');
+    }
+    var okAll = true;
+    if (res[0].v) { items = res[0].v; } else okAll = false;                 /* نحتفظ بآخر بيانات سليمة عند الفشل */
+    if (res[1].v) { moves = res[1].v; } else okAll = false;
+    if (res[2].v) { stats = res[2].v; } else okAll = false;
+    if (res[0].v) cacheSave();
+    firstLoad = false;
+    if (okAll) { var was = $('#netBar').classList.contains('on') && !$('#netBar').classList.contains('ok'); lastOk = Date.now(); netBar(was ? 'تمت استعادة الاتصال وتحديث المعطيات' : '', was); if (was) setTimeout(function () { netBar(''); }, 3500); }
+    else if (!fatal) {
+      netBar('تعذّر تحديث المعطيات مؤقتاً (الخادم يستيقظ أو الاتصال ضعيف) — المعروض آخر نسخة سليمة، وستُعاد المحاولة تلقائياً.');
+      retryTimer = setTimeout(loadAll, 15000);
     }
     renderAll();
   }
+  function refreshIfStale() { if (!firstLoad && Date.now() - lastOk > 60000) loadAll(); }
   var CLOTH = 'الملابس والأزياء';
   function isCloth(i) { return i.category === CLOTH; }
   function renderAll() { fillFilters(); renderKpis(); renderStock(); renderClothing(); renderMoves(); renderUse(); }
@@ -1071,8 +1101,10 @@ body.dark h4.sub{color:var(--gold-l)}
   async function init() {
     try { if (localStorage.getItem('theme') === 'dark') { document.body.classList.add('dark'); $('#themeBtn').innerHTML = '<i class="fas fa-sun"></i>'; } } catch (e) {}
     if (!getToken()) { authFail(); return; }
-    bind();
+    bind(); if (cacheLoad()) { try { renderAll(); } catch (e) {} }
     try { meta = await api('GET', '/meta'); } catch (e) { if (e.status === 403) { await loadAll(); return; } if (e.status === 404) toast('⚠️ مسارات التجهيز غير مفعّلة على السيرفر: ارفع routes/supplies.js وسجّله في server.js', 'error'); }
+    $('#netRetry').addEventListener('click', loadAll); $('#refreshBtn').addEventListener('click', function () { toast('جارٍ التحديث…', 'info'); loadAll(); });
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) refreshIfStale(); }); window.addEventListener('online', function () { loadAll(); });
     if (!$('#addItemBtn')) return; if (!meta.canWrite) { $('#addItemBtn').style.display = 'none'; $('#issueBtn').style.display = 'none'; $('#addClothBtn').style.display = 'none'; }
     await loadAll();
   }
