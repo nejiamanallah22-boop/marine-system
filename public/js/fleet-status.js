@@ -1,1 +1,217 @@
 
+/* fleet-status.js — إجراءات الأسطول + بيان الحالة المطبوع + لوحة الفئات أسفل الصيانة */
+(function () {
+  if (window.__fleetStatusLoaded) return; window.__fleetStatusLoaded = true;
+  var CATS = ['خوافر', 'صقور', 'البروق', 'طوافات', 'زوارق مزدوجة'];
+  var WRITE = ['admin', 'manager', 'editor', 'maintenance_unit'];
+  var state = { vessels: [], map: {}, loadedAt: 0 };
+
+  function token() { return localStorage.getItem('marine_token') || localStorage.getItem('token') || ''; }
+  function csrf() { var m = document.cookie.match(/marine_csrf=([^;]+)/); return m ? decodeURIComponent(m[1]) : ''; }
+  function api(method, url, body) {
+    var h = { Accept: 'application/json' }, t = token();
+    if (t) h.Authorization = 'Bearer ' + t;
+    if (method !== 'GET') { h['Content-Type'] = 'application/json'; var c = csrf(); if (c) h['X-CSRF-Token'] = c; }
+    return fetch(url, { method: method, headers: h, credentials: 'include', body: body ? JSON.stringify(body) : undefined })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status)); return j; }); });
+  }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function key(v) { return String(v._id || v.id); }
+  function cat(len) {
+    var n = parseFloat(len);
+    if (isNaN(n)) return 'زوارق مزدوجة'; if (n === 11) return 'البروق';
+    if (n >= 8 && n <= 12) return 'صقور'; if (n > 12 && n <= 25) return 'خوافر';
+    if (n >= 30) return 'طوافات'; return 'زوارق مزدوجة';
+  }
+  function fmtDate(s) {
+    if (!s) return ''; var m = String(s).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return m ? m[3] + '/' + m[2] + '/' + m[1] : String(s);
+  }
+  function canWrite() {
+    var u = window.currentUser; if (!u) return true; // الخادم يحمي فعلياً
+    var r = u.role; return WRITE.indexOf(r) !== -1 || r === 'super_admin' || r === 'مسؤول' || r === 'مدير' || r === 'محرر' || r === 'مشغل';
+  }
+  function toast(msg, bad) {
+    var t = document.createElement('div');
+    t.textContent = msg;
+    t.style.cssText = 'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:100000;padding:10px 20px;border-radius:10px;font:700 14px Cairo,Tahoma,sans-serif;color:#fff;background:' + (bad ? '#b91c1c' : '#047857') + ';box-shadow:0 6px 24px #0008';
+    document.body.appendChild(t); setTimeout(function () { t.remove(); }, 2800);
+  }
+
+  function load(force) {
+    if (!force && Date.now() - state.loadedAt < 4000) return Promise.resolve();
+    return Promise.all([api('GET', '/api/vessels'), api('GET', '/api/fleet-status').catch(function () { return []; })]).then(function (r) {
+      state.vessels = (Array.isArray(r[0]) ? r[0] : (r[0].vessels || [])).filter(function (v) { return v.status !== 'طرح'; });
+      state.map = {}; (r[1] || []).forEach(function (x) { state.map[x.vesselKey] = x; });
+      state.loadedAt = Date.now();
+    });
+  }
+
+  /* ───── بناء بيانات الطباعة ───── */
+  function buildPrint(cats, dateStr) {
+    var groups = cats.map(function (c) {
+      var vs = state.vessels.filter(function (v) { return cat(v.len) === c; });
+      var zm = {};
+      vs.forEach(function (v) {
+        var z = (v.zone || '—').trim() || '—';
+        var o = zm[z] || (zm[z] = { zone: z, bad: 0, ok: 0, maint: 0, rows: [] });
+        if (v.status === 'معطب') o.bad++; else if (v.status === 'صيانة') o.maint++; else o.ok++;
+        if (v.status === 'معطب' || v.status === 'صيانة') {
+          var s = state.map[key(v)] || {};
+          o.rows.push({ num: v.num || '', name: v.name || '', status: v.status, brk: v.break || '', fDate: fmtDate(v.fDate), proc: s.procedures || '', deadline: fmtDate(v.eDate) || s.deadline || '' });
+        }
+      });
+      var zones = Object.keys(zm).sort(function (a, b) { return a.localeCompare(b, 'ar'); }).map(function (k) {
+        zm[k].rows.sort(function (a, b) { return String(a.num).localeCompare(String(b.num)); }); return zm[k];
+      });
+      return { cat: c, zones: zones };
+    }).filter(function (g) { return g.zones.length; });
+    return { date: dateStr || new Date().toISOString().slice(0, 10), groups: groups };
+  }
+  function doPrint(cats, dateStr) {
+    var d = buildPrint(cats, dateStr);
+    if (!d.groups.length) { toast('لا توجد مراكب في الفئات المختارة', true); return; }
+    var w = window.open('about:blank', '_blank');
+    try { localStorage.setItem('fleet_status_print', JSON.stringify(d)); } catch (e) { toast('تعذر تجهيز الطباعة', true); return; }
+    var url = '/public/print-fleet-status.html?key=fleet_status_print';
+    if (w) w.location.href = url; else window.open(url, '_blank');
+  }
+
+  /* ───── نوافذ ───── */
+  var CSS = '.fs-ov{position:fixed;inset:0;z-index:99990;background:#000a;display:flex;align-items:center;justify-content:center;padding:14px;direction:rtl}' +
+    '.fs-box{background:#0d1424;color:#e8edf7;border:1px solid #c9a22755;border-radius:16px;width:min(560px,100%);max-height:92vh;overflow:auto;padding:20px;font-family:Cairo,Tahoma,sans-serif;box-shadow:0 20px 60px #000c}' +
+    '.fs-box h3{margin:0 0 4px;color:#f2c94c;font-size:18px}.fs-box .sub{color:#8fa0bd;font-size:12.5px;margin-bottom:14px}' +
+    '.fs-box label{display:block;font-size:13px;color:#b9c5db;margin:10px 0 5px;font-weight:700}' +
+    '.fs-box textarea,.fs-box input[type=text],.fs-box input[type=date]{width:100%;background:#070b16;color:#fff;border:1px solid #2a3a5c;border-radius:10px;padding:10px;font:14px Cairo,Tahoma,sans-serif;box-sizing:border-box}' +
+    '.fs-box textarea{min-height:120px;resize:vertical;line-height:1.7}' +
+    '.fs-act{display:flex;gap:8px;margin-top:16px;justify-content:flex-start}' +
+    '.fs-b{border:0;border-radius:10px;padding:9px 18px;font:800 13.5px Cairo,Tahoma,sans-serif;cursor:pointer}' +
+    '.fs-b.p{background:linear-gradient(135deg,#f2c94c,#c9a227);color:#111}.fs-b.s{background:#1b2742;color:#cfd9ee}.fs-b:disabled{opacity:.5}' +
+    '.fs-chk{display:flex;align-items:center;gap:8px;padding:8px 10px;background:#111a30;border-radius:9px;margin:5px 0;font-size:14px;cursor:pointer}' +
+    '.fs-chk small{margin-inline-start:auto;color:#8fa0bd}' +
+    '.fs-rowbtn{width:34px;height:34px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;background:rgba(16,185,129,.14);color:#10b981;border:1.5px solid rgba(16,185,129,.4);transition:.25s}' +
+    '.fs-rowbtn:hover{background:#10b981;color:#06210f}.fs-rowbtn.has{background:#10b981;color:#06210f}' +
+    '.fs-panel{margin:28px 0 40px;direction:rtl;font-family:Cairo,Tahoma,sans-serif;color:#e8edf7}' +
+    '.fs-ph{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}' +
+    '.fs-ph h2{margin:0;font-size:20px;color:#f2c94c}.fs-ph p{margin:2px 0 0;color:#8fa0bd;font-size:13px}' +
+    '.fs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:16px}' +
+    '.fs-card{background:linear-gradient(160deg,#111a30,#0b1222);border:1px solid #c9a22733;border-radius:18px;padding:16px;position:relative;overflow:hidden}' +
+    '.fs-card:before{content:"";position:absolute;inset:0 0 auto 0;height:3px;background:linear-gradient(90deg,#f2c94c,#c9a227,transparent)}' +
+    '.fs-card h3{margin:0;font-size:17px;display:flex;justify-content:space-between;align-items:center}' +
+    '.fs-pct{font-size:22px;font-weight:900;color:#34d399}.fs-pct.mid{color:#fbbf24}.fs-pct.low{color:#f87171}' +
+    '.fs-st{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}' +
+    '.fs-st div{background:#0a1020;border-radius:10px;padding:8px;text-align:center;font-size:11.5px;color:#9fb0cc}' +
+    '.fs-st b{display:block;font-size:20px}.fs-bar{height:7px;background:#1b2742;border-radius:6px;overflow:hidden}.fs-bar i{display:block;height:100%;background:linear-gradient(90deg,#10b981,#34d399)}' +
+    '.fs-list{margin-top:12px;max-height:210px;overflow:auto;border-top:1px dashed #2a3a5c;padding-top:8px}' +
+    '.fs-it{display:flex;gap:8px;align-items:flex-start;padding:7px 0;border-bottom:1px solid #16213a;font-size:12.5px}' +
+    '.fs-it .nm{font-weight:800;white-space:nowrap}.fs-it .ds{color:#9fb0cc;flex:1}.fs-it button{background:#1b2742;color:#f2c94c;border:0;border-radius:8px;padding:4px 9px;cursor:pointer;font:700 11.5px Cairo,Tahoma,sans-serif}' +
+    '.fs-cb{display:flex;gap:8px;margin-top:12px}.fs-cb .fs-b{flex:1;padding:8px}';
+  function injectCss() { if (document.getElementById('fsCss')) return; var s = document.createElement('style'); s.id = 'fsCss'; s.textContent = CSS; document.head.appendChild(s); }
+  function modal(html) {
+    injectCss(); var ov = document.createElement('div'); ov.className = 'fs-ov'; ov.innerHTML = '<div class="fs-box">' + html + '</div>';
+    ov.addEventListener('mousedown', function (e) { if (e.target === ov) ov.remove(); }); document.body.appendChild(ov); return ov;
+  }
+
+  function openEditor(id) {
+    load(true).then(function () {
+      var v = state.vessels.filter(function (x) { return key(x) === String(id); })[0];
+      if (!v) { toast('المركب غير موجود', true); return; }
+      var s = state.map[id] || {}, w = canWrite();
+      var ov = modal('<h3>إجراءات المركب</h3><div class="sub">' + esc(v.num || '') + ' ' + esc(v.name || '') + ' — ' + esc(v.status || '') + (v.break ? ' — ' + esc(v.break) : '') + '</div>' +
+        '<label>الإجراءات المتخذة</label><textarea id="fsProc" ' + (w ? '' : 'readonly') + ' placeholder="مثال: تم توجيه المركب إلى ميناء … لإجراء عملية الإصلاح…">' + esc(s.procedures || '') + '</textarea>' +
+        '<div class="fs-act">' + (w ? '<button class="fs-b p" id="fsSave">💾 حفظ</button>' : '') + '<button class="fs-b s" id="fsClose">إغلاق</button></div>');
+      ov.querySelector('#fsClose').onclick = function () { ov.remove(); };
+      var sv = ov.querySelector('#fsSave');
+      if (sv) sv.onclick = function () {
+        sv.disabled = true;
+        api('PUT', '/api/fleet-status/' + encodeURIComponent(id), { procedures: ov.querySelector('#fsProc').value, deadline: '' })
+          .then(function () { toast('تم حفظ الإجراءات'); ov.remove(); return load(true); }).then(refreshUi)
+          .catch(function (e) { sv.disabled = false; toast(e.message || 'فشل الحفظ', true); });
+      };
+    }).catch(function () { toast('تعذر تحميل البيانات', true); });
+  }
+
+  function openPrintDialog(pre) {
+    load(true).then(function () {
+      var rows = CATS.map(function (c) {
+        var vs = state.vessels.filter(function (v) { return cat(v.len) === c; });
+        var bad = vs.filter(function (v) { return v.status === 'معطب' || v.status === 'صيانة'; }).length;
+        return vs.length ? '<label class="fs-chk"><input type="checkbox" class="fsCat" value="' + c + '" ' + (!pre || pre === c ? 'checked' : '') + '> ' + c + '<small>' + vs.length + ' مركب • ' + bad + ' غير صالح</small></label>' : '';
+      }).join('');
+      var ov = modal('<h3>🖨️ طباعة بيان حالة الأسطول</h3><div class="sub">كل فئة تُطبع في صفحة منفردة بنموذج «بيان في حالة …».</div>' + rows +
+        '<label>تاريخ البيان</label><input type="date" id="fsDate" value="' + new Date().toISOString().slice(0, 10) + '">' +
+        '<div class="fs-act"><button class="fs-b p" id="fsGo">🖨️ معاينة وطباعة</button><button class="fs-b s" id="fsX">إلغاء</button></div>');
+      ov.querySelector('#fsX').onclick = function () { ov.remove(); };
+      ov.querySelector('#fsGo').onclick = function () {
+        var cs = [].slice.call(ov.querySelectorAll('.fsCat:checked')).map(function (x) { return x.value; });
+        if (!cs.length) { toast('اختر فئة واحدة على الأقل', true); return; }
+        var dv = ov.querySelector('#fsDate').value; ov.remove(); doPrint(cs, dv);
+      };
+    }).catch(function () { toast('تعذر تحميل البيانات', true); });
+  }
+
+  /* ───── حقن واجهة صفحة الأسطول ───── */
+  function decorateFleet() {
+    var tb = document.querySelector('#fleetPrintBtn');
+    if (tb && !document.getElementById('fsHeadBtn')) {
+      var b = document.createElement('button'); b.id = 'fsHeadBtn'; b.className = tb.className;
+      b.innerHTML = '<i class="fas fa-file-contract"></i> بيان الحالة'; b.title = 'طباعة بيان حالة الأسطول (صفحة لكل فئة)';
+      b.addEventListener('click', function () { openPrintDialog(); }); tb.parentNode.insertBefore(b, tb.nextSibling);
+    }
+  }
+
+  /* ───── لوحة الفئات أسفل الصيانة ───── */
+  function decorateMaint() {
+    var host = document.getElementById('page-maintenance');
+    if (!host) return;
+    var p = document.getElementById('fsMaintPanel');
+    if (!p) { injectCss(); p = document.createElement('div'); p.id = 'fsMaintPanel'; p.className = 'fs-panel'; host.appendChild(p); }
+    if (p.getAttribute('data-t') === String(state.loadedAt)) return;
+    p.setAttribute('data-t', String(state.loadedAt));
+    var cards = CATS.map(function (c) {
+      var vs = state.vessels.filter(function (v) { return cat(v.len) === c; });
+      if (!vs.length) return '';
+      var bad = vs.filter(function (v) { return v.status === 'معطب'; }).length, mt = vs.filter(function (v) { return v.status === 'صيانة'; }).length, ok = vs.length - bad - mt;
+      var pct = Math.round(ok / vs.length * 100);
+      var list = vs.filter(function (v) { return v.status === 'معطب' || v.status === 'صيانة'; }).sort(function (a, b) { return String(a.num).localeCompare(String(b.num)); }).map(function (v) {
+        var s = state.map[key(v)] || {};
+        return '<div class="fs-it"><span class="nm">' + esc(v.num) + ' ' + esc(v.name) + '</span><span class="ds">' + esc(v.break || v.status) + (s.procedures ? ' — <span style="color:#34d399">' + esc(s.procedures.slice(0, 60)) + (s.procedures.length > 60 ? '…' : '') + '</span>' : '') + '</span><button data-fs-edit="' + esc(key(v)) + '">إجراءات</button></div>';
+      }).join('') || '<div class="fs-it" style="color:#34d399">جميع مراكب الفئة صالحة ✅</div>';
+      return '<div class="fs-card"><h3>' + c + '<span class="fs-pct ' + (pct < 50 ? 'low' : pct < 80 ? 'mid' : '') + '">' + pct + '%</span></h3>' +
+        '<div class="fs-st"><div><b style="color:#f87171">' + bad + '</b>معطب</div><div><b style="color:#fbbf24">' + mt + '</b>صيانة</div><div><b style="color:#34d399">' + ok + '</b>صالح</div></div>' +
+        '<div class="fs-bar"><i style="width:' + pct + '%"></i></div><div class="fs-list">' + list + '</div>' +
+        '<div class="fs-cb"><button class="fs-b p" data-fs-print="' + c + '">🖨️ طباعة صفحة ' + c + '</button></div></div>';
+    }).join('');
+    p.innerHTML = '<div class="fs-ph"><div><h2>🗂️ بيان الحالة حسب الفئة</h2><p>لكل فئة صفحة منفردة جاهزة للطباعة بنموذج «بيان في حالة …»</p></div><button class="fs-b p" data-fs-print-all="1">🖨️ طباعة كل الفئات</button></div><div class="fs-grid">' + cards + '</div>';
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('[data-fs-print],[data-fs-print-all],[data-fs-edit]'); if (!t) return;
+    if (t.hasAttribute('data-fs-edit')) return openEditor(t.getAttribute('data-fs-edit'));
+    if (t.hasAttribute('data-fs-print-all')) return openPrintDialog();
+    load(false).then(function () { doPrint([t.getAttribute('data-fs-print')]); });
+  });
+
+  function refreshUi() { var p = document.getElementById('fsMaintPanel'); if (p) p.removeAttribute('data-t'); decorateFleet(); decorateMaint(); }
+  var busy = false, timer = null;
+  function tick() {
+    if (busy) return;
+    var needF = document.querySelector('#fleetPrintBtn'), needM = document.getElementById('page-maintenance');
+    if (!needF && !needM) return;
+    var fresh = state.loadedAt && Date.now() - state.loadedAt < 60000;
+    if (fresh) { decorateFleet(); decorateMaint(); return; }
+    if (!token()) return;
+    busy = true; load(true).then(refreshUi).catch(function () {}).then(function () { busy = false; });
+  }
+  new MutationObserver(function () { clearTimeout(timer); timer = setTimeout(tick, 350); }).observe(document.documentElement, { childList: true, subtree: true });
+  setInterval(tick, 20000); setTimeout(tick, 800);
+  window.FleetStatus = {
+    openEditor: openEditor, print: openPrintDialog,
+    get: function (id) { return load(true).then(function () { return state.map[String(id)] || null; }); },
+    save: function (id, proc, dl) {
+      id = String(id); proc = (proc || '').trim(); dl = (dl || '').trim();
+      var ex = state.map[id];
+      if (!proc && !dl && !ex) return Promise.resolve();
+      return api('PUT', '/api/fleet-status/' + encodeURIComponent(id), { procedures: proc, deadline: dl }).then(function () { return load(true); }).then(refreshUi);
+    }
+  };
+})();
