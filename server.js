@@ -3688,6 +3688,17 @@ app.put('/api/vessels/:id', authenticateAccessToken, requirePermission('vessels:
     } catch (e) {
         console.error('❌ [ACCESS] Failed to load:', e.message);
     }
+    // 🛠️ FLEET STATUS ROUTES — إجراءات الأسطول
+    try {
+        require('./routes/fleetstatus')(app, {
+            authenticateAccessToken,
+            csrfProtection,
+            normalizeRole,
+            addSystemLog
+        });
+    } catch (e) {
+        console.error('❌ [FLEETSTATUS] Failed to load:', e.message);
+    }
     // 📦 SUPPLIES ROUTES — التجهيز (المواد المكتبية والمستلزمات)
     try {
         require('./routes/supplies')(app, {
