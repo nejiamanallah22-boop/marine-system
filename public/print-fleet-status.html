@@ -4,41 +4,70 @@
 <title>بيان في حالة الأسطول</title>
 <!-- PRINT_PAGE_NO_INJECT -->
 <style>
-@page{size:A4 landscape;margin:8mm 9mm}
+:root{--navy:#071a35;--navy2:#0d2a55;--royal:#16479a;--gold:#d4af37;--gold2:#f3dc8a;--ink:#0f172a}
+@page{size:A4 landscape;margin:6mm 7mm}
 *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-html,body{margin:0;background:#e5e9f0;font-family:'Cairo','Tajawal','Segoe UI',Tahoma,Arial,sans-serif;color:#0f172a}
-.bar{position:sticky;top:0;z-index:9;background:#0f2744;color:#fff;padding:8px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between}
-.bar button{background:#c9a227;border:0;border-radius:8px;padding:7px 18px;font:700 14px inherit;font-family:inherit;cursor:pointer}
-.sheet{background:#fff;width:281mm;margin:10px auto;padding:6mm 7mm;box-shadow:0 2px 12px #0003;page-break-after:always;break-after:page}
+html,body{margin:0;background:#d9e2ef;font-family:'Cairo','Tajawal','Segoe UI',Tahoma,Arial,sans-serif;color:var(--ink)}
+.bar{position:sticky;top:0;z-index:9;background:var(--navy);color:#fff;padding:8px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between}
+.bar button{background:linear-gradient(135deg,var(--gold2),var(--gold));border:0;border-radius:8px;padding:7px 18px;font:800 14px inherit;font-family:inherit;cursor:pointer;color:#111}
+.sheet{position:relative;background:#fff;width:285mm;margin:10px auto;padding:0 0 4mm;box-shadow:0 4px 18px #0005;page-break-after:always;break-after:page;overflow:hidden;border-radius:2mm}
 .sheet:last-child{page-break-after:auto;break-after:auto}
-.top{display:grid;grid-template-columns:1fr auto 1fr;align-items:start;gap:6mm}
-.org{font-size:8.5pt;line-height:1.55;font-weight:700;color:#0f2744}
-.org b{display:block;font-size:10pt;font-weight:900}
-.org.l{text-align:left}
-.sys{font-size:8pt;color:#64748b;text-align:center;font-weight:700;letter-spacing:.3px}
-h1{margin:1mm 0 0;text-align:center;font-size:18pt;font-weight:900;color:#0f2744}
-.rule{height:2.2px;background:linear-gradient(90deg,transparent,#c9a227,transparent);margin:2mm auto 0;width:75%}
-.band{height:2.4mm;background:#0f2744;border-bottom:.8mm solid #c9a227;margin-bottom:3mm;border-radius:1mm}
-table{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:4mm;font-size:9.4pt}
-th{background:#0f2744;color:#fff;font-weight:800;padding:2mm 1mm;border:1px solid #33507a;border-bottom:2px solid #c9a227;text-align:center}
+.sheet:before{content:"";position:absolute;inset:2.2mm;border:.35mm solid var(--gold);border-radius:1.5mm;pointer-events:none;z-index:2;box-shadow:inset 0 0 0 1mm #fff,inset 0 0 0 1.25mm #d4af3755}
+.sheet:after{content:"";position:absolute;left:50%;top:56%;width:118mm;height:118mm;transform:translate(-50%,-50%);background:url("data:image/svg+xml;utf8,<svg viewBox='0 0 64 64' xmlns='http://www.w3.org/2000/svg'><g fill='none' stroke='%230a2a55' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'><circle cx='32' cy='13' r='5'/><path d='M32 18v38M20 28h24M10 40c2 10 10 16 22 16s20-6 22-16M10 40l-5 5M54 40l5 5'/></g></svg>") center/contain no-repeat;opacity:.045;pointer-events:none}
+.band{height:6mm;background:linear-gradient(90deg,var(--navy),var(--royal) 50%,var(--navy));border-bottom:1.3mm solid var(--gold);position:relative}
+.band:after{content:"";position:absolute;inset:auto 0 -2.4mm 0;height:.5mm;background:var(--gold2)}
+.body{padding:5mm 9mm 0;position:relative;z-index:1}
+.top{display:grid;grid-template-columns:1fr 1.9fr 1fr;align-items:center;gap:5mm}
+.org{font-size:8.3pt;line-height:1.65;font-weight:700;color:var(--navy)}
+.org b{display:block;font-size:11pt;font-weight:900;color:var(--royal);letter-spacing:.3px}
+.org.l{text-align:left;display:flex;flex-direction:column;align-items:flex-start;gap:2mm}
+.emb{width:17mm;height:17mm;border-radius:50%;background:radial-gradient(circle at 35% 30%,var(--royal),var(--navy)) ;border:.7mm solid var(--gold);box-shadow:0 0 0 .8mm #fff,0 0 0 1.2mm var(--gold),0 1.2mm 3mm #0005;display:flex;align-items:center;justify-content:center}
+.emb i{width:10.5mm;height:10.5mm;background:url("data:image/svg+xml;utf8,<svg viewBox='0 0 64 64' xmlns='http://www.w3.org/2000/svg'><g fill='none' stroke='%23f3dc8a' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'><circle cx='32' cy='13' r='5'/><path d='M32 18v38M20 28h24M10 40c2 10 10 16 22 16s20-6 22-16M10 40l-5 5M54 40l5 5'/></g></svg>") center/contain no-repeat}
+.dt{display:inline-block;background:linear-gradient(135deg,var(--navy),var(--royal));color:var(--gold2);border-radius:3mm;padding:1.2mm 4mm;font-weight:800;font-size:9pt;border:.3mm solid var(--gold)}
+.sys{font-size:8pt;color:var(--royal);text-align:center;font-weight:800;letter-spacing:.6px}
+.sys:before,.sys:after{content:"✦";color:var(--gold);margin:0 2mm}
+h1{margin:1.5mm 0 0;text-align:center;font-size:18pt;font-weight:900;color:#fff;background:linear-gradient(100deg,var(--navy),var(--royal) 50%,var(--navy));border-radius:3.5mm;padding:2mm 4mm;border:.55mm solid var(--gold);box-shadow:0 1.3mm 0 #d4af3766,0 2.5mm 4mm #0a2a5533}
+h1 span{color:var(--gold2);text-shadow:0 0 .5mm #0006}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr) 1.25fr;gap:3mm;margin-top:4mm}
+.k{border-radius:3.2mm;padding:2mm 2.5mm;color:#fff;font-weight:800;font-size:8.4pt;line-height:1.2;position:relative;overflow:hidden;display:flex;align-items:center;gap:2.5mm;box-shadow:0 .8mm 2mm #0003}
+.k:after{content:"";position:absolute;width:20mm;height:20mm;border-radius:50%;background:#ffffff1f;left:-7mm;top:-9mm}
+.k .ic{width:9mm;height:9mm;border-radius:50%;background:#ffffff33;display:flex;align-items:center;justify-content:center;font-size:12pt;flex:none}
+.k b{display:block;font-size:19pt;font-weight:900;line-height:1.05}
+.k.t{background:linear-gradient(135deg,#1e3a8a,#3b82f6)}.k.g{background:linear-gradient(135deg,#047857,#34d399)}
+.k.m{background:linear-gradient(135deg,#b45309,#fbbf24)}.k.r{background:linear-gradient(135deg,#991b1b,#f87171)}
+.k.p{background:linear-gradient(135deg,#071a35,#16479a);border:.4mm solid var(--gold);justify-content:space-between}
+.gauge{width:15mm;height:15mm;flex:none}
+.gauge text{font:900 9.5px Cairo,Tahoma,sans-serif;fill:#fff}
+table{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;margin-top:4mm;font-size:9.3pt;border:.45mm solid var(--navy);border-radius:2.5mm;overflow:hidden;position:relative;z-index:1}
+th{background:linear-gradient(180deg,var(--royal),var(--navy));color:#fff;font-weight:800;padding:2.4mm 1mm;border-left:1px solid #ffffff2e;border-bottom:1.3mm solid var(--gold);text-align:center;font-size:9pt}
+th.cb{background:linear-gradient(180deg,#dc2626,#7f1d1d)}th.cg{background:linear-gradient(180deg,#10b981,#065f46)}th.cm{background:linear-gradient(180deg,#f59e0b,#92400e)}
 thead{display:table-header-group}
-td{border:1px solid #94a3b8;padding:1.5mm 1.8mm;vertical-align:middle;line-height:1.5;text-align:center}
+td{border-left:1px solid #d3dcea;border-bottom:1px solid #d3dcea;padding:1.6mm 1.8mm;vertical-align:middle;line-height:1.5;text-align:center}
 td.t{text-align:right}
 tr{break-inside:avoid;page-break-inside:avoid}
-.zone{font-weight:900;background:#eef3fa;color:#0f2744;font-size:10.5pt}
-.n{font-weight:800;font-size:11pt}
-.n.bad{color:#b91c1c}.n.ok{color:#047857}.n.mt{color:#b45309}
-.vn{font-weight:900;color:#0f2744;white-space:nowrap}
-.tag{display:inline-block;font-size:7.5pt;font-weight:800;padding:0 1.6mm;border-radius:3mm;margin-inline-start:1.5mm;vertical-align:middle}
-.tag.d{background:#fee2e2;color:#991b1b}.tag.m{background:#fef3c7;color:#92400e}
-tr.z td{border-top:2px solid #475569}
-tr.tot td{background:#0f2744;color:#fff;font-weight:900;font-size:11pt;border-color:#0f2744}
-.none{color:#94a3b8}
-.foot{margin-top:4mm;padding-top:2mm;border-top:.5mm solid #0f2744;display:flex;justify-content:space-between;font-size:8.5pt;color:#475569;font-weight:700}
-.dev{color:#0f2744;font-weight:800}
-.sign{margin-top:6mm;display:flex;justify-content:space-around;font-weight:800;font-size:10pt;color:#0f2744}
-.sign div{min-width:60mm;text-align:center;border-top:1px dashed #94a3b8;padding-top:2mm}
-@media print{html,body{background:#fff}.bar{display:none}.sheet{margin:0;box-shadow:none;width:auto;padding:0}}
+tr.z td{border-top:.5mm solid var(--royal)}
+.zA td{background:#ffffffd9}.zB td{background:#eef4fcd9}
+td.zone{font-weight:900;color:#fff;font-size:10.5pt;background:linear-gradient(135deg,var(--royal),#1f63c7)!important;border-bottom:1px solid #ffffff66;position:relative}
+td.zone small{display:block;margin-top:1mm;height:1.5mm;border-radius:1mm;overflow:hidden;display:flex;background:#ffffff40}
+td.zone small i{display:block;height:100%}
+td.n{font-weight:900;font-size:12pt}
+td.n.bad{color:#b91c1c;background:linear-gradient(180deg,#fee2e2,#fecaca)!important}
+td.n.ok{color:#047857;background:linear-gradient(180deg,#d1fae5,#a7f3d0)!important}
+td.n.mt{color:#b45309;background:linear-gradient(180deg,#fef3c7,#fde68a)!important}
+.vn{font-weight:900;color:var(--navy);white-space:nowrap;background:linear-gradient(180deg,#e8f0fd,#d3e2fa);border:.25mm solid #9db8e6;border-radius:2mm;padding:.2mm 2mm}
+.tag{display:inline-block;font-size:7.5pt;font-weight:800;padding:0 1.8mm;border-radius:3mm;margin-inline-start:1.5mm;vertical-align:middle;color:#fff}
+.tag.m{background:#d97706}
+.brk{color:#991b1b;font-weight:700}
+.proc{color:#065f46;font-weight:700}
+.dl{font-weight:900;color:#1e3a8a;background:#f2f6fe}
+.none{color:#94a3b8;font-weight:600}
+tr.tot td{background:linear-gradient(90deg,var(--navy),var(--royal));color:var(--gold2);font-weight:900;font-size:11.5pt;border-color:var(--navy);border-top:1.2mm solid var(--gold);padding:2.4mm}
+.sign{margin-top:5mm;display:flex;justify-content:space-around;font-weight:900;font-size:10pt;color:var(--navy)}
+.sign div{min-width:62mm;text-align:center;border-top:.5mm dashed var(--royal);padding-top:1.5mm}
+.foot{margin:4mm 9mm 0;padding-top:1.8mm;border-top:.5mm solid var(--gold);display:flex;justify-content:space-between;align-items:center;font-size:8.3pt;color:#334155;font-weight:700;position:relative;z-index:1}
+.dev{color:var(--royal);font-weight:900}
+.pg{background:var(--navy);color:var(--gold2);border-radius:3mm;padding:.3mm 3mm;font-weight:800}
+@media print{html,body{background:#fff}.bar{display:none}.sheet{margin:0;box-shadow:none;width:auto;border-radius:0}}
 </style></head><body>
 <div class="bar"><span id="info">جاري التحميل…</span><button onclick="print()">🖨️ طباعة</button></div>
 <div id="root"></div>
@@ -53,29 +82,34 @@ tr.tot td{background:#0f2744;color:#fff;font-weight:900;font-size:11pt;border-co
   var dt=d.date?new Date(d.date):new Date();
   var dateTxt=pad(dt.getDate())+' '+MONTHS[dt.getMonth()]+' '+dt.getFullYear();
   var dateNum=pad(dt.getDate())+'/'+pad(dt.getMonth()+1)+'/'+dt.getFullYear();
+  var fd=function(v){if(v==null||v==='')return '';var t=String(v).trim(),m;
+    if((m=t.match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/)))return pad(+m[3])+'/'+pad(+m[2])+'/'+m[1];
+    if((m=t.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})$/)))return pad(+m[1])+'/'+pad(+m[2])+'/'+m[3];
+    if(/\d{4}/.test(t)&&/(GMT|UTC|T\d{2}:|\d{2}:\d{2}:\d{2})/.test(t)){var d=new Date(t);if(!isNaN(d.getTime()))return pad(d.getUTCDate())+'/'+pad(d.getUTCMonth()+1)+'/'+d.getUTCFullYear()}
+    return t};
   var Z=function(n){return n?pad(n):'00'};
-  var html='';
+  var html='',gi=0;
   d.groups.forEach(function(g){
     var tb=0,to=0,tm=0;
     var body='';
-    g.zones.forEach(function(z){
+    g.zones.forEach(function(z,zi){
       tb+=z.bad;to+=z.ok;tm+=z.maint;
       var rows=z.rows.length?z.rows:[null];
       rows.forEach(function(r,i){
-        body+='<tr'+(i===0?' class="z"':'')+'>';
+        body+='<tr class="'+(zi%2?'zB':'zA')+(i===0?' z':'')+'">';
         if(i===0){
-          body+='<td class="zone" rowspan="'+rows.length+'">'+esc(z.zone)+'</td>'
+          body+='<td class="zone" rowspan="'+rows.length+'">'+esc(z.zone)+'<small><i style="width:'+(z.ok/((z.bad+z.ok+z.maint)||1)*100)+'%;background:#34d399"></i><i style="width:'+(z.maint/((z.bad+z.ok+z.maint)||1)*100)+'%;background:#fbbf24"></i><i style="width:'+(z.bad/((z.bad+z.ok+z.maint)||1)*100)+'%;background:#f87171"></i></small></td>'
             +'<td class="n bad" rowspan="'+rows.length+'">'+Z(z.bad)+'</td>'
             +'<td class="n ok" rowspan="'+rows.length+'">'+Z(z.ok)+'</td>'
             +'<td class="n mt" rowspan="'+rows.length+'">'+Z(z.maint)+'</td>';
         }
         if(r){
-          body+='<td>'+esc(r.fDate||'—')+'</td>'
+          body+='<td>'+esc(fd(r.fDate)||'—')+'</td>'
             +'<td class="t"><span class="vn">'+esc(r.num)+' '+esc(r.name)+'</span>'
             +(r.status==='صيانة'?'<span class="tag m">صيانة</span>':'')
-            +(r.brk?' — '+esc(r.brk):'')+'</td>'
-            +'<td class="t">'+(r.proc?esc(r.proc).replace(/\n/g,'<br>'):'<span class="none">—</span>')+'</td>'
-            +'<td>'+(r.deadline?esc(r.deadline):'<span class="none">غير محدد</span>')+'</td>';
+            +(r.brk?' — <span class="brk">'+esc(r.brk)+'</span>':'')+'</td>'
+            +'<td class="t proc">'+(r.proc?esc(r.proc).replace(/\n/g,'<br>'):'<span class="none">—</span>')+'</td>'
+            +'<td class="dl">'+(r.deadline?esc(fd(r.deadline)):'<span class="none">غير محدد</span>')+'</td>';
         }else{
           body+='<td colspan="4" class="none">لا توجد مراكب معطبة أو تحت الصيانة</td>';
         }
@@ -83,14 +117,17 @@ tr.tot td{background:#0f2744;color:#fff;font-weight:900;font-size:11pt;border-co
       });
     });
     body+='<tr class="tot"><td>المجموع</td><td>'+Z(tb)+'</td><td>'+Z(to)+'</td><td>'+Z(tm)+'</td><td colspan="4">إجمالي '+g.cat+': '+(tb+to+tm)+' — الجاهزية '+((tb+to+tm)?Math.round(to/(tb+to+tm)*100):0)+'%</td></tr>';
-    html+='<section class="sheet"><div class="band"></div>'
+    var all=tb+to+tm, pct=all?Math.round(to/all*100):0;
+    gi++;html+='<section class="sheet"><div class="band"></div><div class="body">'
       +'<div class="top"><div class="org"><b>الجمهورية التونسية</b>وزارة الداخلية<br>الإدارة العامة للحرس الوطني<br>الإدارة العامة لحرس الحدود<br>إدارة إسناد الوحدات البحرية</div>'
-      +'<div><div class="sys">منظومة الوسائل البحرية</div><h1>بيان في حالة '+esc(g.cat)+' بتاريخ '+dateTxt+'</h1><div class="rule"></div></div>'
-      +'<div class="org l">العوينة في: '+dateNum+'</div></div>'
+      +'<div><div class="sys">منظومة الوسائل البحرية</div><h1>بيان في حالة <span>'+esc(g.cat)+'</span> بتاريخ '+dateTxt+'</h1></div>'
+      +'<div class="org l"><div class="emb"><i></i></div><span class="dt">العوينة في: '+dateNum+'</span></div></div>'
+      +'<div class="kpis"><div class="k t"><span class="ic">⚓</span><div><b>'+Z(all)+'</b>إجمالي '+esc(g.cat)+'</div></div><div class="k g"><span class="ic">✔</span><div><b>'+Z(to)+'</b>صالح</div></div><div class="k m"><span class="ic">⚙</span><div><b>'+Z(tm)+'</b>صيانة</div></div><div class="k r"><span class="ic">⚠</span><div><b>'+Z(tb)+'</b>معطب</div></div>'
+      +'<div class="k p"><div><b style="color:#f3dc8a">'+pct+'%</b>نسبة الجاهزية</div><svg class="gauge" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.5" fill="none" stroke="#ffffff30" stroke-width="4"/><circle cx="18" cy="18" r="15.5" fill="none" stroke="'+(pct<50?'#f87171':pct<80?'#fbbf24':'#34d399')+'" stroke-width="4" stroke-linecap="round" stroke-dasharray="'+(pct*0.974)+' 100" transform="rotate(-90 18 18)"/><text x="18" y="21.5" text-anchor="middle">'+pct+'</text></svg></div></div>'
       +'<table><colgroup><col style="width:11%"><col style="width:5.5%"><col style="width:5.5%"><col style="width:5.5%"><col style="width:9%"><col style="width:25%"><col style="width:28%"><col style="width:10.5%"></colgroup>'
-      +'<thead><tr><th>المناطق</th><th>معطب</th><th>صالح</th><th>صيانة</th><th>تاريخ العطب</th><th>الوحدات المعطبة وتعريف العطب</th><th>الإجراءات</th><th>آجال الانتهاء من الأشغال</th></tr></thead><tbody>'+body+'</tbody></table>'
-      +'<div class="sign"><div>رئيس القسم</div><div>رئيس الإدارة</div></div>'
-      +'<div class="foot"><span>منظومة الوسائل البحرية — '+esc(g.cat)+'</span><span class="dev">◆ جميع الحقوق محفوظة © '+dt.getFullYear()+' — المطور أمان الله ناجي ◆</span></div></section>';
+      +'<thead><tr><th>المناطق</th><th class="cb">معطب</th><th class="cg">صالح</th><th class="cm">صيانة</th><th>تاريخ العطب</th><th>الوحدات المعطبة وتعريف العطب</th><th>الإجراءات</th><th>آجال الانتهاء من الأشغال</th></tr></thead><tbody>'+body+'</tbody></table>'
+      +'<div class="sign"><div>رئيس القسم</div><div>رئيس الإدارة</div></div></div>'
+      +'<div class="foot"><span>منظومة الوسائل البحرية — '+esc(g.cat)+'</span><span class="pg">صفحة '+gi+' من '+d.groups.length+'</span><span class="dev">◆ جميع الحقوق محفوظة © '+dt.getFullYear()+' — المطور أمان الله ناجي ◆</span></div></section>';
   });
   root.innerHTML=html;
   document.title='بيان في حالة الأسطول '+dateTxt;
