@@ -3102,10 +3102,30 @@
             _disposalsCount = disposedList.length;
             updateDisposalsBadge();
 
-            var total = vessels.length;
-            var active = vessels.filter(function(v) { return v.status === 'صالح'; }).length;
-            var maintenance = vessels.filter(function(v) { return v.status === 'صيانة'; }).length;
-            var damaged = vessels.filter(function(v) { return v.status === 'معطب'; }).length;
+            var catFilter = $('#fCatMain').value || 'الكل';
+            var regFilter = $('#fRegMain').value || 'الكل';
+            var statusFilter = $('#fStatusMain').value || 'all';
+            var search = ($('#searchMain').value || '').trim().toLowerCase();
+
+            // الأساس: الفئة + الإقليم + البحث (بدون فلتر الحالة) — منه تُحسب البطاقات
+            var base = vessels.filter(function(v) {
+                var vCat = v.cat || getCategory(v.len);
+                var vReg = v.region || v.reg || '';
+                return (catFilter === 'الكل' || vCat === catFilter) &&
+                       (regFilter === 'الكل' || vReg === regFilter);
+            });
+            if (search) {
+                base = base.filter(function(v) {
+                    var text = [v.name, v.num, v.region || v.reg, v.zone, v.port, v.status, v.cat, v.repairUnit]
+                        .filter(Boolean).join(' ').toLowerCase();
+                    return text.indexOf(search) !== -1;
+                });
+            }
+
+            var total = base.length;
+            var active = base.filter(function(v) { return v.status === 'صالح'; }).length;
+            var maintenance = base.filter(function(v) { return v.status === 'صيانة'; }).length;
+            var damaged = base.filter(function(v) { return v.status === 'معطب'; }).length;
             var eff = total > 0 ? ((active / total) * 100).toFixed(1) : '0.0';
 
             $('#totalVessels').textContent = total;
@@ -3114,26 +3134,7 @@
             $('#damagedVessels').textContent = damaged;
             $('#efficiencyPercent').textContent = eff + '%';
 
-            var catFilter = $('#fCatMain').value || 'الكل';
-            var regFilter = $('#fRegMain').value || 'الكل';
-            var statusFilter = $('#fStatusMain').value || 'all';
-            var search = ($('#searchMain').value || '').trim().toLowerCase();
-
-            var filtered = vessels.filter(function(v) {
-                var vCat = v.cat || getCategory(v.len);
-                var vReg = v.region || v.reg || '';
-                return (catFilter === 'الكل' || vCat === catFilter) &&
-                       (regFilter === 'الكل' || vReg === regFilter) &&
-                       (statusFilter === 'all' || v.status === statusFilter);
-            });
-
-            if (search) {
-                filtered = filtered.filter(function(v) {
-                    var text = [v.name, v.num, v.region || v.reg, v.zone, v.port, v.status, v.cat, v.repairUnit]
-                        .filter(Boolean).join(' ').toLowerCase();
-                    return text.indexOf(search) !== -1;
-                });
-            }
+            var filtered = statusFilter === 'all' ? base : base.filter(function(v) { return v.status === statusFilter; });
 
             if (filtered.length === 0) {
                 mainBody.innerHTML = '<tr><td colspan="14" class="empty-state">' +
