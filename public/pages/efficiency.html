@@ -1228,8 +1228,20 @@
 
             function renderStatsCards() {
                 let total = 0, active = 0, maintenance = 0, damaged = 0;
-                Object.keys(vesselStats.general).forEach(cat => {
-                    const c = vesselStats.general[cat];
+                // البطاقات تتبع فلتر الإقليم/الوحدة وفلتر الفئة
+                const regFilter = (document.getElementById('fRegEff') || {}).value || 'الكل';
+                const catFilter = (document.getElementById('fCatEff') || {}).value || 'الكل';
+                let source = vesselStats.general;
+                if (regFilter.indexOf('unit-') === 0) {
+                    const u = FIXED_UNITS.find(x => 'unit-' + x.key === regFilter);
+                    source = (u && vesselStats.units[u.match] && vesselStats.units[u.match].categories) || {};
+                } else if (regFilter !== 'الكل') {
+                    const r = FIXED_REGIONS.find(x => x.key === regFilter);
+                    source = (r && vesselStats.regions[r.match] && vesselStats.regions[r.match].categories) || {};
+                }
+                Object.keys(source).forEach(cat => {
+                    if (catFilter !== 'الكل' && cat !== catFilter) return;
+                    const c = source[cat];
                     total += c.total || 0;
                     active += c.active || 0;
                     maintenance += c.maintenance || 0;
