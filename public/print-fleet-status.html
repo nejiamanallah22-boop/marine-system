@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>بيان في حالة الأسطول</title>
+<!-- PRINT_PAGE_NO_INJECT -->
+<style>
+@page{size:A4 landscape;margin:8mm 9mm}
+*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+html,body{margin:0;background:#e5e9f0;font-family:'Cairo','Tajawal','Segoe UI',Tahoma,Arial,sans-serif;color:#0f172a}
+.bar{position:sticky;top:0;z-index:9;background:#0f2744;color:#fff;padding:8px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between}
+.bar button{background:#c9a227;border:0;border-radius:8px;padding:7px 18px;font:700 14px inherit;font-family:inherit;cursor:pointer}
+.sheet{background:#fff;width:281mm;margin:10px auto;padding:6mm 7mm;box-shadow:0 2px 12px #0003;page-break-after:always;break-after:page}
+.sheet:last-child{page-break-after:auto;break-after:auto}
+.top{display:grid;grid-template-columns:1fr auto 1fr;align-items:start;gap:6mm}
+.org{font-size:8.5pt;line-height:1.55;font-weight:700;color:#0f2744}
+.org b{display:block;font-size:10pt;font-weight:900}
+.org.l{text-align:left}
+.sys{font-size:8pt;color:#64748b;text-align:center;font-weight:700;letter-spacing:.3px}
+h1{margin:1mm 0 0;text-align:center;font-size:18pt;font-weight:900;color:#0f2744}
+.rule{height:2.2px;background:linear-gradient(90deg,transparent,#c9a227,transparent);margin:2mm auto 0;width:75%}
+.band{height:2.4mm;background:#0f2744;border-bottom:.8mm solid #c9a227;margin-bottom:3mm;border-radius:1mm}
+table{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:4mm;font-size:9.4pt}
+th{background:#0f2744;color:#fff;font-weight:800;padding:2mm 1mm;border:1px solid #33507a;border-bottom:2px solid #c9a227;text-align:center}
+thead{display:table-header-group}
+td{border:1px solid #94a3b8;padding:1.5mm 1.8mm;vertical-align:middle;line-height:1.5;text-align:center}
+td.t{text-align:right}
+tr{break-inside:avoid;page-break-inside:avoid}
+.zone{font-weight:900;background:#eef3fa;color:#0f2744;font-size:10.5pt}
+.n{font-weight:800;font-size:11pt}
+.n.bad{color:#b91c1c}.n.ok{color:#047857}.n.mt{color:#b45309}
+.vn{font-weight:900;color:#0f2744;white-space:nowrap}
+.tag{display:inline-block;font-size:7.5pt;font-weight:800;padding:0 1.6mm;border-radius:3mm;margin-inline-start:1.5mm;vertical-align:middle}
+.tag.d{background:#fee2e2;color:#991b1b}.tag.m{background:#fef3c7;color:#92400e}
+tr.z td{border-top:2px solid #475569}
+tr.tot td{background:#0f2744;color:#fff;font-weight:900;font-size:11pt;border-color:#0f2744}
+.none{color:#94a3b8}
+.foot{margin-top:4mm;display:flex;justify-content:space-between;font-size:8.5pt;color:#475569;font-weight:700}
+.sign{margin-top:6mm;display:flex;justify-content:space-around;font-weight:800;font-size:10pt;color:#0f2744}
+.sign div{min-width:60mm;text-align:center;border-top:1px dashed #94a3b8;padding-top:2mm}
+@media print{html,body{background:#fff}.bar{display:none}.sheet{margin:0;box-shadow:none;width:auto;padding:0}}
+</style></head><body>
+<div class="bar"><span id="info">جاري التحميل…</span><button onclick="print()">🖨️ طباعة</button></div>
+<div id="root"></div>
+<script>
+(function(){
+  var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
+  var pad=function(n){return n<10?'0'+n:''+n};
+  var d;try{d=JSON.parse(localStorage.getItem(new URLSearchParams(location.search).get('key')||'fleet_status_print')||'null')}catch(e){}
+  var root=document.getElementById('root');
+  if(!d||!d.groups||!d.groups.length){root.innerHTML='<p style="text-align:center;padding:40px">لا توجد بيانات للطباعة</p>';return}
+  var MONTHS=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+  var dt=d.date?new Date(d.date):new Date();
+  var dateTxt=pad(dt.getDate())+' '+MONTHS[dt.getMonth()]+' '+dt.getFullYear();
+  var dateNum=pad(dt.getDate())+'/'+pad(dt.getMonth()+1)+'/'+dt.getFullYear();
+  var Z=function(n){return n?pad(n):'00'};
+  var html='';
+  d.groups.forEach(function(g){
+    var tb=0,to=0,tm=0;
+    var body='';
+    g.zones.forEach(function(z){
+      tb+=z.bad;to+=z.ok;tm+=z.maint;
+      var rows=z.rows.length?z.rows:[null];
+      rows.forEach(function(r,i){
+        body+='<tr'+(i===0?' class="z"':'')+'>';
+        if(i===0){
+          body+='<td class="zone" rowspan="'+rows.length+'">'+esc(z.zone)+'</td>'
+            +'<td class="n bad" rowspan="'+rows.length+'">'+Z(z.bad)+'</td>'
+            +'<td class="n ok" rowspan="'+rows.length+'">'+Z(z.ok)+'</td>'
+            +'<td class="n mt" rowspan="'+rows.length+'">'+Z(z.maint)+'</td>';
+        }
+        if(r){
+          body+='<td>'+esc(r.fDate||'—')+'</td>'
+            +'<td class="t"><span class="vn">'+esc(r.num)+' '+esc(r.name)+'</span>'
+            +(r.status==='صيانة'?'<span class="tag m">صيانة</span>':'')
+            +(r.brk?' — '+esc(r.brk):'')+'</td>'
+            +'<td class="t">'+(r.proc?esc(r.proc).replace(/\n/g,'<br>'):'<span class="none">—</span>')+'</td>'
+            +'<td>'+(r.deadline?esc(r.deadline):'<span class="none">غير محدد</span>')+'</td>';
+        }else{
+          body+='<td colspan="4" class="none">لا توجد مراكب معطبة أو تحت الصيانة</td>';
+        }
+        body+='</tr>';
+      });
+    });
+    body+='<tr class="tot"><td>المجموع</td><td>'+Z(tb)+'</td><td>'+Z(to)+'</td><td>'+Z(tm)+'</td><td colspan="4">إجمالي '+g.cat+': '+(tb+to+tm)+' — الجاهزية '+((tb+to+tm)?Math.round(to/(tb+to+tm)*100):0)+'%</td></tr>';
+    html+='<section class="sheet"><div class="band"></div>'
+      +'<div class="top"><div class="org"><b>الجمهورية التونسية</b>وزارة الداخلية<br>الإدارة العامة للحرس الوطني<br>الإدارة العامة لحرس الحدود<br>إدارة إسناد الوحدات البحرية</div>'
+      +'<div><div class="sys">منظومة الوسائل البحرية</div><h1>بيان في حالة '+esc(g.cat)+' بتاريخ '+dateTxt+'</h1><div class="rule"></div></div>'
+      +'<div class="org l">العوينة في: '+dateNum+'</div></div>'
+      +'<table><colgroup><col style="width:11%"><col style="width:5.5%"><col style="width:5.5%"><col style="width:5.5%"><col style="width:9%"><col style="width:25%"><col style="width:28%"><col style="width:10.5%"></colgroup>'
+      +'<thead><tr><th>المناطق</th><th>معطب</th><th>صالح</th><th>صيانة</th><th>تاريخ العطب</th><th>الوحدات المعطبة وتعريف العطب</th><th>الإجراءات</th><th>آجال الانتهاء من الأشغال</th></tr></thead><tbody>'+body+'</tbody></table>'
+      +'<div class="sign"><div>رئيس القسم</div><div>رئيس الإدارة</div></div>'
+      +'<div class="foot"><span>منظومة الوسائل البحرية</span><span>'+esc(g.cat)+'</span></div></section>';
+  });
+  root.innerHTML=html;
+  document.title='بيان في حالة الأسطول '+dateTxt;
+  document.getElementById('info').textContent=d.groups.length+' صفحة/فئة — '+dateTxt;
+  if(new URLSearchParams(location.search).get('auto')==='1')setTimeout(function(){print()},500);
+})();
+</script></body></html>
