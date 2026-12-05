@@ -1,4 +1,3 @@
-
 <!-- public/pages/fleet.html -->
 <div id="page-fleet">
     <style>
@@ -1642,6 +1641,10 @@
                 <option value="__other__">➕ إضافة وحدة أخرى...</option>
             </select>
             <input type="text" class="fleet-combobox-free" id="iRepairUnitFree" placeholder="✍️ اكتب الوحدة..." style="display:none;">
+        </div>
+
+        <div id="fsFormFields" style="grid-column:1/-1;width:100%;display:flex;flex-direction:column;gap:10px;">
+            <textarea id="iProc" maxlength="3000" rows="3" placeholder="📋 الإجراءات المتخذة (مثال: تم توجيه المركب إلى ميناء ... لإجراء الإصلاح)" style="width:100%;box-sizing:border-box;min-height:84px;resize:vertical;padding:12px 14px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.14);color:inherit;font-family:inherit;font-size:14px;line-height:1.7;"></textarea>
         </div>
 
         <div class="images-section" id="imagesSection">
@@ -3306,6 +3309,7 @@ mainBody.querySelectorAll('[data-fuel-open]').forEach(function(el) {
                        || result._id || result.id || null;
 
             if (fleetImages.length > 0 && savedId) await uploadImages(savedId);
+            try { if (savedId && window.FleetStatus) await window.FleetStatus.save(savedId, $('#iProc').value, ''); } catch (e) { fleetToast('⚠️ حُفظ المركب لكن تعذر حفظ الإجراءات', 'error'); }
 
             resetForm();
             await renderMain();
@@ -3322,7 +3326,7 @@ mainBody.querySelectorAll('[data-fuel-open]').forEach(function(el) {
     }
 
     function resetForm() {
-        ['iName','iNum','iLen','iPort','iSupp','iDate','iEnd','iRef'].forEach(function(id) {
+        ['iName','iNum','iLen','iPort','iSupp','iDate','iEnd','iRef','iProc'].forEach(function(id) {
             var el = $('#' + id); if (el) el.value = '';
         });
         setComboboxValue('iReg', 'iRegFree', '');
@@ -3383,6 +3387,10 @@ mainBody.querySelectorAll('[data-fuel-open]').forEach(function(el) {
             $('#iEnd').value = v.eDate || '';
             $('#iRef').value = v.ref || '';
             setComboboxValue('iRepairUnit', 'iRepairUnitFree', v.repairUnit || '');
+            $('#iProc').value = '';
+            if (window.FleetStatus) window.FleetStatus.get(id).then(function(st) {
+                if (st && currentVesselId && String(currentVesselId) === String(id)) { $('#iProc').value = st.procedures || ''; }
+            }).catch(function() {});
 
             currentVesselId = v._id || v.id;
             fleetImages = (v.images || []).slice();
@@ -3433,6 +3441,7 @@ mainBody.querySelectorAll('[data-fuel-open]').forEach(function(el) {
             }
 
             if (fleetImages.length > 0) await uploadImages(id);
+            try { if (window.FleetStatus) await window.FleetStatus.save(id, $('#iProc').value, ''); } catch (e) { fleetToast('⚠️ حُدّث المركب لكن تعذر حفظ الإجراءات', 'error'); }
 
             resetForm();
             var saveBtn = $('#saveVesselBtn');
