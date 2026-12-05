@@ -1,4 +1,3 @@
-
 /* fleet-status.js — إجراءات الأسطول + بيان الحالة المطبوع + لوحة الفئات أسفل الصيانة */
 (function () {
   if (window.__fleetStatusLoaded) return; window.__fleetStatusLoaded = true;
@@ -16,6 +15,22 @@
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status)); return j; }); });
   }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  // ترتيب المناطق: الشمال أولاً ثم الساحل ثم الوسط ثم الجنوب (ثم البقية)
+  var REGION_ORDER = ['الشمال', 'الساحل', 'الوسط', 'الجنوب'];
+  var ZONE_ORDER = { // نفس ترتيب النموذج الورقي
+    'الشمال': ['طبرقة', 'بنزرت', 'تونس', 'غار الملح', 'رأس الجبل', 'منزل بورقيبة', 'منزل تميم', 'قليبية'],
+    'الساحل': ['نابل', 'حمامات', 'سوسة', 'المنستير', 'المهدية', 'قصر هلال', 'هرقلة', 'شربان'],
+    'الوسط': ['صفاقس', 'قرقنة', 'جبنيانة', 'العامرة', 'المزونة', 'الوردانين'],
+    'الجنوب': ['قابس', 'جربة', 'جرجيس', 'بن قردان', 'مدنين', 'زازيس', 'حومة السوق', 'أجيم']
+  };
+  var ZONE_REGION = {}; // المناطق المعروفة تُرتَّب بإقليمها الثابت مهما كان إقليم مراكبها
+  REGION_ORDER.forEach(function (r, i) { (ZONE_ORDER[r] || []).forEach(function (z) { ZONE_REGION[z] = i; }); });
+  var ZONE_ALIAS = { 'غار الملح': 'بنزرت' }; // مناطق تابعة لمنطقة أخرى تُدمج معها في البيان
+  function regionRank(r) {
+    r = String(r || '');
+    for (var i = 0; i < REGION_ORDER.length; i++) if (r.indexOf(REGION_ORDER[i]) !== -1) return i;
+    return REGION_ORDER.length;
+  }
   function key(v) { return String(v._id || v.id); }
   function cat(len) {
     var n = parseFloat(len);
@@ -24,9 +39,19 @@
     if (n >= 30) return 'طوافات'; return 'زوارق مزدوجة';
   }
   function fmtDate(s) {
-    if (!s) return ''; var m = String(s).match(/^(\d{4})-(\d{2})-(\d{2})/);
-    return m ? m[3] + '/' + m[2] + '/' + m[1] : String(s);
+    // يوحّد أي تاريخ إلى يوم/شهر/سنة (dd/mm/yyyy) ويترك النص الحر (مثل: غير محدد) كما هو
+    if (s == null || s === '') return '';
+    var t = String(s).trim(), m;
+    var p2 = function (n) { return n < 10 ? '0' + n : '' + n; };
+    if ((m = t.match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/))) return p2(+m[3]) + '/' + p2(+m[2]) + '/' + m[1];
+    if ((m = t.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})$/))) return p2(+m[1]) + '/' + p2(+m[2]) + '/' + m[3];
+    if (/\d{4}/.test(t) && /(GMT|UTC|T\d{2}:|\d{2}:\d{2}:\d{2})/.test(t)) {
+      var d = new Date(t);
+      if (!isNaN(d.getTime())) return p2(d.getUTCDate()) + '/' + p2(d.getUTCMonth() + 1) + '/' + d.getUTCFullYear();
+    }
+    return t;
   }
+
   function canWrite() {
     var u = window.currentUser; if (!u) return true; // الخادم يحمي فعلياً
     var r = u.role; return WRITE.indexOf(r) !== -1 || r === 'super_admin' || r === 'مسؤول' || r === 'مدير' || r === 'محرر' || r === 'مشغل';
@@ -54,14 +79,25 @@
       var zm = {};
       vs.forEach(function (v) {
         var z = (v.zone || '—').trim() || '—';
-        var o = zm[z] || (zm[z] = { zone: z, bad: 0, ok: 0, maint: 0, rows: [] });
+        z = ZONE_ALIAS[z] || z;
+        var o = zm[z] || (zm[z] = { zone: z, bad: 0, ok: 0, maint: 0, rows: [], votes: {} });
+        var rk = regionRank(v.region || v.reg); o.votes[rk] = (o.votes[rk] || 0) + 1;
         if (v.status === 'معطب') o.bad++; else if (v.status === 'صيانة') o.maint++; else o.ok++;
         if (v.status === 'معطب' || v.status === 'صيانة') {
           var s = state.map[key(v)] || {};
           o.rows.push({ num: v.num || '', name: v.name || '', status: v.status, brk: v.break || '', fDate: fmtDate(v.fDate), proc: s.procedures || '', deadline: fmtDate(v.eDate) || s.deadline || '' });
         }
       });
-      var zones = Object.keys(zm).sort(function (a, b) { return a.localeCompare(b, 'ar'); }).map(function (k) {
+      var zrank = function (o) { // إقليم المنطقة = الإقليم الأكثر تكراراً بين مراكبها
+        if (ZONE_REGION[o.zone] !== undefined) return ZONE_REGION[o.zone];
+        var best = 9, bc = -1; Object.keys(o.votes).forEach(function (r) { if (o.votes[r] > bc || (o.votes[r] === bc && +r < best)) { bc = o.votes[r]; best = +r; } });
+        return best;
+      };
+      var zpos = function (o) { var lst = ZONE_ORDER[REGION_ORDER[zrank(o)]] || [], i = lst.indexOf(o.zone); return i === -1 ? 99 : i; };
+      var zones = Object.keys(zm).sort(function (a, b) {
+        var A = zm[a], B = zm[b], d = zrank(A) - zrank(B); if (d) return d;
+        d = zpos(A) - zpos(B); if (d) return d; return a.localeCompare(b, 'ar');
+      }).map(function (k) {
         zm[k].rows.sort(function (a, b) { return String(a.num).localeCompare(String(b.num)); }); return zm[k];
       });
       return { cat: c, zones: zones };
