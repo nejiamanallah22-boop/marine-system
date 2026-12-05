@@ -512,7 +512,7 @@ if (!isProduction) {
     }
 }
 const ACCESS_TOKEN_EXPIRES = '2h';
-const REFRESH_TOKEN_EXPIRES = '30d';
+const REFRESH_TOKEN_EXPIRES = '7d';
 const ACCESS_TOKEN_MAX_AGE = 2*60*60*1000;
 const REFRESH_TOKEN_MAX_AGE = 30*24*60*60*1000;
 const CSRF_MAX_AGE = 8*60*60*1000;
@@ -585,7 +585,7 @@ function sanitizeString(v) {
     return v.replace(/[<>]/g,'').replace(/javascript:/gi,'').replace(/on\w+=/gi,'').trim();
 }
 function sanitizeDeep(o, d=0) {
-    if (d > 10) return o;
+    if (d > 10) return null;
     if (o == null) return o;
     if (typeof o === 'string') return sanitizeString(o);
     if (typeof o !== 'object') return o;
@@ -593,6 +593,8 @@ function sanitizeDeep(o, d=0) {
     const c = {};
     for (const k of Object.keys(o)) {
         if (['__proto__','constructor','prototype'].includes(k)) continue;
+        // 🛡️ منع حقن عوامل MongoDB ($ne, $gt, $where ...) ومفاتيح المسارات المنقّطة
+        if (k.charAt(0) === '$' || k.indexOf('.') !== -1) continue;
         c[k] = sanitizeDeep(o[k], d+1);
     }
     return c;
@@ -714,24 +716,39 @@ app.use(helmet({
     contentSecurityPolicy: {
         directives: {
             defaultSrc: ["'self'"],
-            scriptSrc: ["'self'","'unsafe-inline'",'https://unpkg.com','https://cdnjs.cloudflare.com','https://cdn.jsdelivr.net','https://fonts.googleapis.com','https://www.clarity.ms','https://scripts.clarity.ms'],
+            scriptSrc: ["'self'","'unsafe-inline'",'https://unpkg.com','https://cdnjs.cloudflare.com','https://cdn.jsdelivr.net','https://fonts.googleapis.com'],
             styleSrc: ["'self'","'unsafe-inline'",'https://unpkg.com','https://cdnjs.cloudflare.com','https://cdn.jsdelivr.net','https://fonts.googleapis.com'],
-            imgSrc: ["'self'",'data:','blob:','https:','https://unpkg.com','https://res.cloudinary.com','https://*.clarity.ms','https://c.bing.com'],
-            connectSrc: ["'self'",'wss:','ws:','https://*.onrender.com','https://unpkg.com','https://*.googleapis.com','https://*.leafletjs.com','https://cdn.jsdelivr.net','https://*.clarity.ms','https://c.bing.com'],
+            imgSrc: ["'self'",'data:','blob:','https:','https://unpkg.com','https://res.cloudinary.com'],
+            connectSrc: ["'self'",'wss:',...(isProduction ? [] : ['ws:']),'https://*.onrender.com','https://unpkg.com','https://*.googleapis.com','https://*.leafletjs.com','https://cdn.jsdelivr.net'],
             fontSrc: ["'self'",'https:','data:','https://fonts.gstatic.com'],
             scriptSrcAttr: ["'unsafe-inline'"],
-            objectSrc: ["'none'"], frameSrc: ["'none'"],
+            objectSrc: ["'none'"], frameSrc: ["'none'"], frameAncestors: ["'none'"], manifestSrc: ["'self'"], workerSrc: ["'self'",'blob:'],
             baseUri: ["'self'"], formAction: ["'self'"],
             ...(isProduction ? { upgradeInsecureRequests: [] } : {})
         }
     },
     hsts: isProduction ? { maxAge: 31536000, includeSubDomains: true, preload: true } : false,
     frameguard: { action: 'deny' }, noSniff: true,
-    referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+    referrerPolicy: { policy: 'no-referrer' },
     hidePoweredBy: true, crossOriginEmbedderPolicy: false,
     crossOriginResourcePolicy: { policy: 'same-origin' },
     crossOriginOpenerPolicy: { policy: 'same-origin' }
 }));
+// 🔒 رؤوس أمنية إضافية (تطبيق سري): منع الفهرسة والتخزين المؤقت للبيانات وتقييد صلاحيات المتصفح
+app.use((req, res, next) => {
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive, nosnippet');
+    res.setHeader('Permissions-Policy', 'camera=(self), microphone=(), geolocation=(self), payment=(), usb=(), bluetooth=(), accelerometer=(), gyroscope=(), magnetometer=(), interest-cohort=()');
+    res.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
+    res.setHeader('X-DNS-Prefetch-Control', 'off');
+    if (req.path.startsWith('/api/')) {
+        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+        res.setHeader('Pragma', 'no-cache');
+        res.setHeader('Expires', '0');
+    }
+    next();
+});
+app.get('/robots.txt', (req, res) => { res.type('text/plain').send('User-agent: *\nDisallow: /\n'); });
+
 const allowedOrigins = (process.env.FRONTEND_URL ||
     'http://localhost:5000,http://localhost:3000,https://marine-system-71eo.onrender.com')
     .split(',').map(v => v.trim()).filter(Boolean);
@@ -1533,14 +1550,16 @@ function formatMaintenance(log) {
         fs.mkdirSync(uploadsDir, { recursive: true });
     }
     app.use('/uploads', express.static(uploadsDir, {
-        maxAge: isProduction ? '30d' : 0,
+        maxAge: 0,
         etag: true,
         fallthrough: true,
+        index: false,
+        dotfiles: 'deny',
         setHeaders: (res, filePath) => {
             if (/\.(jpe?g|png|webp|gif)$/i.test(filePath)) {
                 res.setHeader('X-Content-Type-Options', 'nosniff');
                 res.setHeader('Cache-Control',
-                    isProduction ? 'public, max-age=2592000, immutable' : 'no-cache');
+                    'private, max-age=3600');
             } else {
                 res.setHeader('Content-Disposition', 'attachment');
                 res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -1567,18 +1586,8 @@ function formatMaintenance(log) {
     });
 
     app.get('/api/health', (req, res) => {
-        res.json({
-            success: true, status: 'online', service: 'Marine System', version: '11.2.0',
-            developer: 'أمان الله ناجي', organization: 'إدارة إسناد الوحدات البحرية',
-            timestamp: new Date().toISOString(),
-            mongodb: mongoConnected ? 'connected' : 'disconnected',
-            redis: redisAvailable ? 'connected' : 'memory',
-            socketIO: !!io ? 'enabled' : 'disabled',
-            ticketModule: !!ticketRoutesModule ? 'loaded' : 'fallback',
-            models: { User: !!User, Vessel: !!Vessel, Vehicle: !!Vehicle,
-                Maintenance: !!Maintenance, Log: !!Log, Ticket: !!Ticket, Note: !!Note,
-                Notification: !!Notification, UserSettings: !!UserSettings, SystemLogo: !!SystemLogo }
-        });
+        // 🔒 لا نكشف الإصدارات ولا النماذج ولا حالة الخدمات الداخلية
+        res.json({ success: true, status: 'online', mongodb: mongoConnected ? 'connected' : 'disconnected' });
     });
         // ============ LOGIN ============
     app.post('/api/auth/login', async (req, res) => {
@@ -4196,202 +4205,8 @@ app.put('/api/vessels/:id', authenticateAccessToken, requirePermission('vessels:
 console.log('%c⚓ منظومة الوسائل البحرية','background:linear-gradient(135deg,#060911,#0a1020);color:#f7d774;font-size:20px;font-weight:900;padding:12px 24px;border-radius:8px;');
 console.log('%c👨‍💻 أمان الله ناجي — إدارة إسناد الوحدات البحرية','background:#0a1020;color:#e6b31e;font-size:13px;font-weight:700;padding:8px 24px;');
 }catch(e){}})();<\/script>`;
-// ═══════════════════════════════════════════════════════════
-// 📊 CLARITY ANALYTICS
-// ═══════════════════════════════════════════════════════════
-const CLARITY_SCRIPT = `
-<script type="text/javascript">
-    (function(c,l,a,r,i,t,y){
-        c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
-        t=l.createElement(r);t.async=1;
-        t.src="https://www.clarity.ms/tag/"+i;
-        y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
-    })(window, document, "clarity", "script", "yrndm4iz3l");
-<\/script>`;
-    const USER_BADGE_CSS = `
-<style id="user-info-badge-style">
-#user-info-badge{position:fixed!important;top:auto!important;bottom:12px!important;left:12px!important;opacity:.92!important;display:none;align-items:center!important;gap:10px!important;padding:8px 14px!important;background:rgba(6,9,17,0.88)!important;backdrop-filter:blur(14px)!important;border:1px solid rgba(230,179,30,0.3)!important;border-radius:12px!important;font-family:'Cairo','Segoe UI',Tahoma,sans-serif!important;z-index:9998!important;pointer-events:none!important;user-select:none!important;box-shadow:0 6px 24px rgba(0,0,0,0.45)!important;direction:rtl!important;max-width:360px!important;}
-#user-info-badge.uib-visible{display:flex!important;}
-#user-info-badge .uib-avatar{width:34px!important;height:34px!important;border-radius:50%!important;background:linear-gradient(135deg,#f7d774 0%,#e6b31e 50%,#b8860b 100%)!important;display:flex!important;align-items:center!important;justify-content:center!important;color:#060911!important;font-weight:900!important;font-size:15px!important;flex-shrink:0!important;}
-#user-info-badge .uib-info{display:flex!important;flex-direction:column!important;line-height:1.35!important;min-width:0!important;}
-#user-info-badge .uib-name{color:#f7d774!important;font-weight:800!important;font-size:12.5px!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;}
-#user-info-badge .uib-meta{display:flex!important;align-items:center!important;gap:8px!important;flex-wrap:wrap!important;font-size:10.5px!important;}
-#user-info-badge .uib-role{color:#e6b31e!important;font-weight:700!important;}
-#user-info-badge .uib-role::before{content:'👤 '!important;font-size:10px!important;}
-#user-info-badge .uib-region{color:#60a5fa!important;font-weight:700!important;}
-#user-info-badge .uib-region::before{content:'📍 '!important;font-size:10px!important;}
-@media print{#user-info-badge{display:none!important;}}
-@media (max-width:768px){#user-info-badge{top:auto!important;bottom:10px!important;left:8px!important;padding:6px 10px!important;max-width:260px!important;}}
-</style>`;
-    const USER_BADGE_HTML = `
-<div id="user-info-badge" role="status" aria-label="معلومات المستخدم">
-    <div class="uib-avatar">م</div>
-    <div class="uib-info">
-        <span class="uib-name">—</span>
-        <span class="uib-meta"><span class="uib-role"></span><span class="uib-region"></span></span>
-    </div>
-</div>`;
-    const USER_BADGE_SCRIPT = `
-<script>(function(){'use strict';
-function readUser(){
- var ks=['marine_user','currentUser','user','marine_current_user'];
- var st=[window.localStorage,window.sessionStorage];
- for(var s=0;s<st.length;s++){var store=st[s];if(!store)continue;
-  for(var i=0;i<ks.length;i++){try{var r=store.getItem(ks[i]);
-   if(r){var p=JSON.parse(r);if(p&&(p.name||p.username||p.role))return p;}}catch(e){}}}
- return null;
-}
-function updateBadge(){try{
- var b=document.getElementById('user-info-badge');if(!b)return;
- var u=readUser();if(!u){b.classList.remove('uib-visible');return;}
- var n=u.name||u.username||'مستخدم';
- var rl=u.roleLabel||u.role||'';
- var rg=u.region||'';
- var av=b.querySelector('.uib-avatar');if(av)av.textContent=(String(n).trim().charAt(0)||'م').toUpperCase();
- var ne=b.querySelector('.uib-name');if(ne)ne.textContent=n;
- var re=b.querySelector('.uib-role');if(re){re.textContent=rl;re.style.display=rl?'':'none';}
- var ge=b.querySelector('.uib-region');if(ge){ge.textContent=rg;ge.style.display=rg?'':'none';}
- b.classList.add('uib-visible');
-}catch(e){}}
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',updateBadge);
-else updateBadge();
-setInterval(updateBadge,1500);
-})();<\/script>`;
+// 🔒 (Clarity محذوف)
 
-const CLARITY_IDENTIFY_SCRIPT = `
-<script>(function(){
-    'use strict';
-    
-    // ═══════════════════════════════════════════════════════════
-    // 🎬 Clarity Identify — تسمية المستخدمين في الفيديوهات
-    // ═══════════════════════════════════════════════════════════
-    
-    var IDENTIFY_INTERVAL = null;
-    var lastIdentifiedId = null;
-    
-    function getCurrentUser() {
-        try {
-            var keys = ['marine_user', 'currentUser', 'user', 'marine_current_user'];
-            var stores = [localStorage, sessionStorage];
-            
-            for (var s = 0; s < stores.length; s++) {
-                for (var i = 0; i < keys.length; i++) {
-                    var raw = stores[s].getItem(keys[i]);
-                    if (raw) {
-                        var u = JSON.parse(raw);
-                        if (u && (u.id || u.username)) return u;
-                    }
-                }
-            }
-            
-            var token = localStorage.getItem('marine_auth_token')
-                     || localStorage.getItem('marine_token')
-                     || localStorage.getItem('token');
-            
-            if (token) {
-                var parts = token.split('.');
-                if (parts.length === 3) {
-                    var payload = JSON.parse(atob(parts[1]));
-                    if (payload && (payload.sub || payload.id)) {
-                        return {
-                            id: payload.sub || payload.id,
-                            username: payload.username || '',
-                            name: payload.name || payload.username || '',
-                            role: payload.role || 'viewer',
-                            roleLabel: payload.roleLabel || payload.role || ''
-                        };
-                    }
-                }
-            }
-        } catch(e) {}
-        return null;
-    }
-    
-    function identifyUser() {
-        if (typeof window.clarity !== 'function') return false;
-        
-        var user = getCurrentUser();
-        if (!user || !user.id) return false;
-        if (lastIdentifiedId === user.id) return true;
-        
-        try {
-            var identifyData = {
-                name: user.name || user.username || 'مستخدم',
-                username: user.username || '',
-                role: user.roleLabel || user.role || 'مستخدم',
-                region: user.region || 'غير محددة',
-                device: /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) 
-                    ? 'هاتف' 
-                    : 'حاسوب'
-            };
-            
-            clarity("identify", String(user.id), identifyData);
-            clarity("set", "username", user.username || '');
-            clarity("set", "user_role", user.roleLabel || user.role || '');
-            clarity("set", "user_region", user.region || 'غير محددة');
-            clarity("set", "user_name", user.name || user.username || '');
-            clarity("event", "user_identified_" + (user.role || 'unknown'));
-            
-            lastIdentifiedId = user.id;
-            
-            console.log('%c🎬 Clarity: تم تسمية المستخدم', 
-                'background: #a78bfa; color: white; padding: 4px 8px; border-radius: 4px; font-weight: bold;');
-            console.log('   👤 الاسم:', identifyData.name);
-            console.log('   🎭 الدور:', identifyData.role);
-            console.log('   📍 المنطقة:', identifyData.region);
-            
-            return true;
-        } catch(e) {
-            console.warn('⚠️ Clarity identify error:', e.message);
-            return false;
-        }
-    }
-    
-    var originalFetch = window.fetch;
-    window.fetch = function(url, options) {
-        var promise = originalFetch.apply(this, arguments);
-        if (typeof url === 'string' && url.includes('/api/auth/login')) {
-            promise.then(function(r) {
-                if (r.ok) {
-                    setTimeout(function() {
-                        identifyUser();
-                        if (typeof clarity === 'function') {
-                            try { clarity("event", "user_login"); } catch(e) {}
-                        }
-                    }, 1500);
-                }
-            }).catch(function() {});
-        }
-        return promise;
-    };
-    
-    function startWatching() {
-        IDENTIFY_INTERVAL = setInterval(function() {
-            if (typeof window.clarity === 'function') identifyUser();
-        }, 3000);
-    }
-    
-    function init() {
-        console.log('%c🎬 Clarity Identify — بدء التشغيل', 
-            'background: #a78bfa; color: white; padding: 4px 8px; font-weight: bold;');
-        
-        var checkClarity = setInterval(function() {
-            if (typeof window.clarity === 'function') {
-                clearInterval(checkClarity);
-                identifyUser();
-                startWatching();
-            }
-        }, 500);
-        
-        setTimeout(function() { clearInterval(checkClarity); }, 30000);
-    }
-    
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', init);
-    } else {
-        init();
-    }
-})();<\/script>`;
    const AUTO_GPS_SCRIPT = `
 <script>(function(){
     'use strict';
@@ -4995,10 +4810,7 @@ function injectAll(html) {
     html = html.replace('</body>', '<!-- HIDE_BLUE_BOXES_INJECTED -->\n' + HIDE_BLUE_BOXES_SCRIPT + '\n</body>');
 }
 
-// ✅ Clarity Identify — تسمية المستخدمين
-if (!html.includes('CLARITY_IDENTIFY_INJECTED')) {
-    html = html.replace('</body>', '<!-- CLARITY_IDENTIFY_INJECTED -->\n' + CLARITY_IDENTIFY_SCRIPT + '\n</body>');
-}
+// 🔒 تم حذف حقن أدوات التتبع الخارجية (Clarity) نهائياً لأسباب أمنية
 
 return html;
 }
