@@ -970,13 +970,13 @@ body.dark h4.sub{color:var(--gold-l)}
       { title: '١) بيانات الوصل', widths: ['', ''], columns: ['رقم الوصل', 'التاريخ'], rows: [[{ text: docNo, bold: true }, { text: fmtDate(d.date), bold: true }]] },
       { title: '٢) بيانات المتسلِّم', widths: ['', '', '34mm', ''], columns: ['الاسم', 'اللقب', 'الرقم الشخصي', 'الوحدة الحالية'],
         rows: [[{ text: d.firstName || '—', bold: true }, { text: d.lastName || '—', bold: true }, { text: d.personalId || '—', bold: true }, { text: d.unit || '—', bold: true }]] },
-      { title: '٣) التحميل المسحوب', widths: ['10mm', '', '34mm', '22mm', '24mm'], columns: ['#', 'المادة', 'النوع / المقاس', 'الوحدة', 'الكمية'],
+      { title: '٣) التجهيز المسحوب', widths: ['10mm', '', '34mm', '22mm', '24mm'], columns: ['#', 'المادة', 'النوع / المقاس', 'الوحدة', 'الكمية'],
         rows: snap.map(function (x, k) { return [k + 1, { text: x.name, align: 'right', bold: true }, x.variant || '—', x.unit || '—', { text: fmtN(x.qty), bold: true }]; })
           .concat([[{ text: 'المجموع', bold: true }, '', '', '', { text: fmtN(snap.reduce(function (a, x) { return a + x.qty; }, 0)), bold: true }]]) }
     ];
     if (d.note) tables.push({ title: '٤) ملاحظة', columns: ['ملاحظة'], rows: [[{ text: d.note, align: 'right' }]] });
     sendPrint({ title: 'وصل سحب تجهيزات', sectionTitle: 'رقم الوصل: ' + docNo + '  ·  التاريخ: ' + fmtDate(d.date),
-      stats: [], tables: tables, signatures: [{ label: 'المسلِّم: رئيس قسم التجهيز', role: 'الوكيل', name: '  أمان الله ناجي رقم 49940' }, 'المتسلِّم'] });
+      stats: [], tables: tables, signatures: [{ label: 'المسلِّم: رئيس قسم التجهيز', role: 'الوكيل', name: '  أمان الله ناجي رقم: 49940' }, 'المتسلِّم'] });
   }
   /* ═══ تعديل / حذف الحركات والوصولات ═══ */
   function moveActs(m) {
