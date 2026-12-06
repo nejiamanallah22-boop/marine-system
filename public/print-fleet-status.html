@@ -94,6 +94,12 @@ tr.tot td{background:linear-gradient(90deg,var(--navy),var(--royal));color:var(-
 .rk span.dd{margin-inline-start:auto;background:#fee2e2;color:#991b1b;border-radius:3mm;padding:0 2mm;font-weight:900;white-space:nowrap}
 .rk small{color:#64748b;font-weight:700}
 .note{margin-top:3mm;font-size:7.6pt;color:#64748b;font-weight:700;text-align:center}
+
+.rf td.pl{text-align:right;font-weight:800;color:var(--navy)}
+.rf td.rg{font-weight:900;color:#fff;font-size:10.5pt;background:linear-gradient(135deg,var(--royal),#1f63c7)!important}
+.rf td.sub{background:linear-gradient(90deg,#fdf3cf,#f3dc8a)!important;color:var(--navy);font-weight:900}
+.rf td.c{font-weight:800;color:#1e3a8a}
+.rf td.tot{font-weight:900;color:var(--navy);background:#e8f0fd!important}
 @media print{html,body{background:#fff}.bar{display:none}.sheet{margin:0;box-shadow:none;width:auto;border-radius:0}}
 </style></head><body>
 <div class="bar"><span id="info">جاري التحميل…</span><button onclick="print()">🖨️ طباعة</button></div>
@@ -197,9 +203,40 @@ tr.tot td{background:linear-gradient(90deg,var(--navy),var(--royal));color:var(-
       +'<div class="sign"><div>رئيس القسم</div><div>رئيس الإدارة</div></div></div>'
       +'<div class="foot"><span>منظومة الوسائل البحرية — اللوحة الإحصائية</span><span class="pg">صفحة '+(gi+1)+' من '+(d.groups.length+1)+'</span><span class="dev">◆ جميع الحقوق محفوظة © '+dt.getFullYear()+' — المطور أمان الله ناجي ◆</span></div></section>';
   }
+
+  // ================= جدول التعزيز =================
+  if(d.stats && d.stats.reinf){
+    var RF=d.stats.reinf, cc=RF.cats, nc=cc.length, tbody='';
+    RF.regions.forEach(function(rg,ri){
+      rg.rows.forEach(function(r,i){
+        tbody+='<tr class="'+(ri%2?'zB':'zA')+(i===0?' z':'')+'">';
+        if(i===0)tbody+='<td class="rg" rowspan="'+(rg.rows.length+1)+'">'+esc(rg.name)+'</td>';
+        tbody+='<td class="pl">'+esc(r.place)+'</td>';
+        cc.forEach(function(c){tbody+='<td class="c">'+(r.counts[c]?Z(r.counts[c]):'<span class="none">—</span>')+'</td>'});
+        tbody+='<td class="tot">'+Z(r.total)+'</td></tr>';
+      });
+      tbody+='<tr><td class="sub pl">مجموع إقليم '+esc(rg.name)+'</td>';
+      cc.forEach(function(c){var n=0;rg.rows.forEach(function(r){n+=r.counts[c]||0});tbody+='<td class="sub">'+Z(n)+'</td>'});
+      tbody+='<td class="sub">'+Z(rg.total)+'</td></tr>';
+    });
+    tbody+='<tr class="tot"><td colspan="2">المجموع العام للتعزيز</td>';
+    cc.forEach(function(c){var n=0;RF.regions.forEach(function(rg){rg.rows.forEach(function(r){n+=r.counts[c]||0})});tbody+='<td>'+Z(n)+'</td>'});
+    tbody+='<td>'+Z(RF.grand)+'</td></tr>';
+    var cw=(100-12-30-9)/nc;
+    html+='<section class="sheet stat"><div class="band"></div><div class="body">'
+      +'<div class="top"><div class="org"><b>الجمهورية التونسية</b>وزارة الداخلية<br>الإدارة العامة للحرس الوطني<br>الإدارة العامة لحرس الحدود<br>إدارة إسناد الوحدات البحرية</div>'
+      +'<div><div class="sys">منظومة الوسائل البحرية</div><h1>جدول <span>التعزيز</span> حسب الأقاليم بتاريخ '+dateTxt+'</h1></div>'
+      +'<div class="org l"><div class="emb"><i></i></div><span class="dt">العوينة في: '+dateNum+'</span></div></div>'
+      +'<div class="kpis" style="grid-template-columns:repeat(3,1fr)"><div class="k t"><span class="ic">⚓</span><div><b>'+Z(RF.grand)+'</b>إجمالي الوحدات المعزَّزة</div></div><div class="k g"><span class="ic">⌖</span><div><b>'+Z(RF.regions.length)+'</b>أقاليم فيها تعزيز</div></div><div class="k p"><div><b style="color:#f3dc8a">'+Z(RF.regions.reduce(function(a,r){return a+r.rows.length},0))+'</b>أماكن تعزيز</div></div></div>'
+      +(RF.regions.length?'':'<div class="card" style="margin-top:5mm;text-align:center;font-weight:800;color:#475569;padding:8mm">لا توجد وحدات معزَّزة مسجَّلة. يُسجَّل «مكان التعزيز» في بيانات المركب (صفحة الأسطول البحري) لتظهر هنا حسب الأقاليم.</div>')
+      +(RF.regions.length?'<table class="rf"><colgroup><col style="width:12%"><col style="width:30%">'+cc.map(function(){return '<col style="width:'+cw+'%">'}).join('')+'<col style="width:9%"></colgroup>'
+      +'<thead><tr><th>الإقليم</th><th>مكان التعزيز</th>'+cc.map(function(c){return '<th>'+esc(c)+'</th>'}).join('')+'<th>العدد</th></tr></thead><tbody>'+tbody+'</tbody></table>':'')
+      +'<div class="sign"><div>رئيس القسم</div><div>رئيس الإدارة</div></div></div>'
+      +'<div class="foot"><span>منظومة الوسائل البحرية — جدول التعزيز</span><span class="pg">صفحة '+(gi+2)+' من '+(d.groups.length+2)+'</span><span class="dev">◆ جميع الحقوق محفوظة © '+dt.getFullYear()+' — المطور أمان الله ناجي ◆</span></div></section>';
+  }
   root.innerHTML=html;
   document.title='بيان في حالة الأسطول '+dateTxt;
-  document.getElementById('info').textContent=(d.groups.length+(d.stats?1:0))+' صفحة — '+dateTxt;
+  document.getElementById('info').textContent=document.querySelectorAll('.sheet').length+' صفحة — '+dateTxt;
   if(new URLSearchParams(location.search).get('auto')==='1')setTimeout(function(){print()},500);
 })();
 </script></body></html>
