@@ -134,6 +134,29 @@
     st.faults = Object.keys(fm).map(function (k) { return { name: k, n: fm[k] }; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 6);
     st.zonesBad = Object.keys(zb).map(function (k) { return { name: k, n: zb[k] }; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 6);
     st.noDate = vs.filter(isBad).length - days.length;
+    // جدول التعزيز: عدد الوحدات لكل مكان تعزيز داخل كل إقليم (موزّعاً على الفئات)
+    // إقليم مكان التعزيز يُستنتج من اسم المكان نفسه (مثل «ميناء بنزرت» ← الشمال)، وإلا فإقليم المركب
+    var placeRank = function (sp, v) {
+      var best = null;
+      Object.keys(ZONE_REGION).concat(Object.keys(ZONE_ALIAS)).forEach(function (z) { if (sp.indexOf(z) !== -1 && (!best || z.length > best.length)) best = z; });
+      if (best) { var t = ZONE_ALIAS[best] || best; if (ZONE_REGION[t] !== undefined) return ZONE_REGION[t]; }
+      return rankOf(v);
+    };
+    var rn = REGION_ORDER.concat(['أخرى']), rf = { cats: cats.filter(function (c) { return vs.some(function (v) { return cat(v.len) === c; }); }), regions: [], grand: 0 };
+    rn.forEach(function (name, ri) {
+      var m = {}, tot = 0;
+      vs.forEach(function (v) {
+        var sp = String(v.supp || v.support_location || '').trim();
+        if (!sp || sp === '-' || sp === '—') return;
+        if (placeRank(sp, v) !== ri) return;
+        var o = m[sp] || (m[sp] = { place: sp, counts: {}, total: 0 }); var c = cat(v.len);
+        o.counts[c] = (o.counts[c] || 0) + 1; o.total++; tot++;
+      });
+      var rows = Object.keys(m).map(function (k) { return m[k]; }).sort(function (x, y) { return y.total - x.total || x.place.localeCompare(y.place, 'ar'); });
+      if (rows.length) { rf.regions.push({ name: name, rows: rows, total: tot }); rf.grand += tot; }
+    });
+    st.reinf = rf;
+
     return st;
   }
   function doPrint(cats, dateStr, withStats) {
