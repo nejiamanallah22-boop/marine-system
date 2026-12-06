@@ -100,6 +100,7 @@ tr.tot td{background:linear-gradient(90deg,var(--navy),var(--royal));color:var(-
 .rf td.sub{background:linear-gradient(90deg,#fdf3cf,#f3dc8a)!important;color:var(--navy);font-weight:900}
 .rf td.c{font-weight:800;color:#1e3a8a}
 .rf td.tot{font-weight:900;color:var(--navy);background:#e8f0fd!important}
+.ref{display:inline-block;margin-top:1mm;font-weight:900;color:var(--royal);letter-spacing:.3px;white-space:pre}
 @media print{html,body{background:#fff}.bar{display:none}.sheet{margin:0;box-shadow:none;width:auto;border-radius:0}}
 </style></head><body>
 <div class="bar"><span id="info">جاري التحميل…</span><button onclick="print()">🖨️ طباعة</button></div>
@@ -152,14 +153,14 @@ tr.tot td{background:linear-gradient(90deg,var(--navy),var(--royal));color:var(-
     body+='<tr class="tot"><td>المجموع</td><td>'+Z(tb)+'</td><td>'+Z(to)+'</td><td>'+Z(tm)+'</td><td colspan="4">إجمالي '+g.cat+': '+(tb+to+tm)+' — الجاهزية '+((tb+to+tm)?Math.round(to/(tb+to+tm)*100):0)+'%</td></tr>';
     var all=tb+to+tm, pct=all?Math.round(to/all*100):0;
     gi++;html+='<section class="sheet"><div class="band"></div><div class="body">'
-      +'<div class="top"><div class="org"><b>الجمهورية التونسية</b>وزارة الداخلية<br>الإدارة العامة للحرس الوطني<br>الإدارة العامة لحرس الحدود<br>إدارة إسناد الوحدات البحرية</div>'
+      +'<div class="top"><div class="org"><b>الجمهورية التونسية</b>وزارة الداخلية<br>الإدارة العامة للحرس الوطني<br>الإدارة العامة لحرس الحدود<br>إدارة إسناد الوحدات البحرية<br><span class="ref">ع/&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;/دد</span></div>'
       +'<div><div class="sys">منظومة الوسائل البحرية</div><h1>بيان في حالة <span>'+esc(g.cat)+'</span> بتاريخ '+dateTxt+'</h1></div>'
       +'<div class="org l"><div class="emb"><i></i></div><span class="dt">العوينة في: '+dateNum+'</span></div></div>'
       +'<div class="kpis"><div class="k t"><span class="ic">⚓</span><div><b>'+Z(all)+'</b>إجمالي '+esc(g.cat)+'</div></div><div class="k g"><span class="ic">✔</span><div><b>'+Z(to)+'</b>صالح</div></div><div class="k m"><span class="ic">⚙</span><div><b>'+Z(tm)+'</b>صيانة</div></div><div class="k r"><span class="ic">⚠</span><div><b>'+Z(tb)+'</b>معطب</div></div>'
       +'<div class="k p"><div><b style="color:#f3dc8a">'+pct+'%</b>نسبة الجاهزية</div><svg class="gauge" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.5" fill="none" stroke="#ffffff30" stroke-width="4"/><circle cx="18" cy="18" r="15.5" fill="none" stroke="'+(pct<50?'#f87171':pct<80?'#fbbf24':'#34d399')+'" stroke-width="4" stroke-linecap="round" stroke-dasharray="'+(pct*0.974)+' 100" transform="rotate(-90 18 18)"/><text x="18" y="21.5" text-anchor="middle">'+pct+'</text></svg></div></div>'
       +'<table><colgroup><col style="width:11%"><col style="width:5.5%"><col style="width:5.5%"><col style="width:5.5%"><col style="width:9%"><col style="width:25%"><col style="width:28%"><col style="width:10.5%"></colgroup>'
       +'<thead><tr><th>المناطق</th><th class="cb">معطب</th><th class="cg">صالح</th><th class="cm">صيانة</th><th>تاريخ العطب</th><th>الوحدات المعطبة وتعريف العطب</th><th>الإجراءات</th><th>آجال الانتهاء من الأشغال</th></tr></thead><tbody>'+body+'</tbody></table>'
-      +'<div class="sign"><div>رئيس القسم</div><div>رئيس الإدارة</div></div></div>'
+      +'</div>'
       +'<div class="foot"><span>منظومة الوسائل البحرية — '+esc(g.cat)+'</span><span class="pg">صفحة '+gi+' من '+d.groups.length+'</span><span class="dev">◆ جميع الحقوق محفوظة © '+dt.getFullYear()+' — المطور أمان الله ناجي ◆</span></div></section>';
   });
 
@@ -186,7 +187,7 @@ tr.tot td{background:linear-gradient(90deg,var(--navy),var(--royal));color:var(-
     var top=S.top.length?S.top.map(function(x,i){return '<div class="rk"><span class="no">'+(i+1)+'</span><span>'+esc(x.num)+' '+esc(x.name)+' <small>— '+esc(x.zone||'')+(x.brk?' — '+esc(x.brk):'')+'</small></span><span class="dd">'+x.days+' يوم</span></div>'}).join(''):'<div class="none" style="text-align:center">لا توجد وحدات معطبة</div>';
     var bad=T.bad+T.maint, pw=S.proc.with, pcov=pc(pw,bad);
     html+='<section class="sheet stat"><div class="band"></div><div class="body">'
-      +'<div class="top"><div class="org"><b>الجمهورية التونسية</b>وزارة الداخلية<br>الإدارة العامة للحرس الوطني<br>الإدارة العامة لحرس الحدود<br>إدارة إسناد الوحدات البحرية</div>'
+      +'<div class="top"><div class="org"><b>الجمهورية التونسية</b>وزارة الداخلية<br>الإدارة العامة للحرس الوطني<br>الإدارة العامة لحرس الحدود<br>إدارة إسناد الوحدات البحرية<br><span class="ref">ع/&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;/دد</span></div>'
       +'<div><div class="sys">منظومة الوسائل البحرية</div><h1>اللوحة الإحصائية لحالة <span>الأسطول البحري</span></h1></div>'
       +'<div class="org l"><div class="emb"><i></i></div><span class="dt">العوينة في: '+dateNum+'</span></div></div>'
       +'<div class="insight"><div class="ins i1"><b>'+Z(T.total)+'</b>إجمالي الوحدات المشمولة</div><div class="ins i2"><b>'+Z(bad)+'</b>وحدات غير جاهزة (معطب + صيانة)</div><div class="ins i3"><b>'+S.avgDays+' يوم</b>متوسط مدة التعطّل (الأقصى '+S.maxDays+')</div><div class="ins i4"><b>'+pcov+'%</b>وحدات لها إجراءات مسجَّلة ('+Z(pw)+' من '+Z(bad)+')</div></div>'
@@ -200,7 +201,7 @@ tr.tot td{background:linear-gradient(90deg,var(--navy),var(--royal));color:var(-
       +'<div class="card"><h3><i>⏱</i>أقدمية الأعطاب</h3>'+aging+'<div class="note">'+(S.noDate?S.noDate+' وحدة بلا تاريخ عطب مسجَّل':'جميع الوحدات لها تاريخ عطب')+'</div><h3 style="margin-top:3mm"><i>⚠</i>أكثر المناطق تعطّلاً</h3>'+zbad+'</div>'
       +'<div class="card"><h3><i>★</i>الأطول تعطّلاً</h3>'+top+'<h3 style="margin-top:3mm"><i>⚙</i>أكثر الأعطال تكراراً</h3>'+faults+'</div>'
       +'</div>'
-      +'<div class="sign"><div>رئيس القسم</div><div>رئيس الإدارة</div></div></div>'
+      +'</div>'
       +'<div class="foot"><span>منظومة الوسائل البحرية — اللوحة الإحصائية</span><span class="pg">صفحة '+(gi+1)+' من '+(d.groups.length+1)+'</span><span class="dev">◆ جميع الحقوق محفوظة © '+dt.getFullYear()+' — المطور أمان الله ناجي ◆</span></div></section>';
   }
 
@@ -224,14 +225,14 @@ tr.tot td{background:linear-gradient(90deg,var(--navy),var(--royal));color:var(-
     tbody+='<td>'+Z(RF.grand)+'</td></tr>';
     var cw=(100-12-30-9)/nc;
     html+='<section class="sheet stat"><div class="band"></div><div class="body">'
-      +'<div class="top"><div class="org"><b>الجمهورية التونسية</b>وزارة الداخلية<br>الإدارة العامة للحرس الوطني<br>الإدارة العامة لحرس الحدود<br>إدارة إسناد الوحدات البحرية</div>'
+      +'<div class="top"><div class="org"><b>الجمهورية التونسية</b>وزارة الداخلية<br>الإدارة العامة للحرس الوطني<br>الإدارة العامة لحرس الحدود<br>إدارة إسناد الوحدات البحرية<br><span class="ref">ع/&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;/دد</span></div>'
       +'<div><div class="sys">منظومة الوسائل البحرية</div><h1>جدول <span>التعزيز</span> حسب الأقاليم بتاريخ '+dateTxt+'</h1></div>'
       +'<div class="org l"><div class="emb"><i></i></div><span class="dt">العوينة في: '+dateNum+'</span></div></div>'
       +'<div class="kpis" style="grid-template-columns:repeat(3,1fr)"><div class="k t"><span class="ic">⚓</span><div><b>'+Z(RF.grand)+'</b>إجمالي الوحدات المعزَّزة</div></div><div class="k g"><span class="ic">⌖</span><div><b>'+Z(RF.regions.length)+'</b>أقاليم فيها تعزيز</div></div><div class="k p"><div><b style="color:#f3dc8a">'+Z(RF.regions.reduce(function(a,r){return a+r.rows.length},0))+'</b>أماكن تعزيز</div></div></div>'
       +(RF.regions.length?'':'<div class="card" style="margin-top:5mm;text-align:center;font-weight:800;color:#475569;padding:8mm">لا توجد وحدات معزَّزة مسجَّلة. يُسجَّل «مكان التعزيز» في بيانات المركب (صفحة الأسطول البحري) لتظهر هنا حسب الأقاليم.</div>')
       +(RF.regions.length?'<table class="rf"><colgroup><col style="width:12%"><col style="width:30%">'+cc.map(function(){return '<col style="width:'+cw+'%">'}).join('')+'<col style="width:9%"></colgroup>'
       +'<thead><tr><th>الإقليم</th><th>مكان التعزيز</th>'+cc.map(function(c){return '<th>'+esc(c)+'</th>'}).join('')+'<th>العدد</th></tr></thead><tbody>'+tbody+'</tbody></table>':'')
-      +'<div class="sign"><div>رئيس القسم</div><div>رئيس الإدارة</div></div></div>'
+      +'</div>'
       +'<div class="foot"><span>منظومة الوسائل البحرية — جدول التعزيز</span><span class="pg">صفحة '+(gi+2)+' من '+(d.groups.length+2)+'</span><span class="dev">◆ جميع الحقوق محفوظة © '+dt.getFullYear()+' — المطور أمان الله ناجي ◆</span></div></section>';
   }
   root.innerHTML=html;
