@@ -814,9 +814,14 @@ body.exporting .snapshot-body { width: 1600px !important; }
         }
         if (Array.isArray(data.signatures) && data.signatures.length) {
             html += '<div style="padding:6mm 4mm 0;page-break-inside:avoid;break-inside:avoid;"><div style="display:flex;gap:14mm;">' +
-                data.signatures.map(function (lbl) {
+                data.signatures.map(function (sg) {
+                    var lbl = (sg && typeof sg === 'object') ? sg.label : sg;
+                    var sub = '';
+                    if (sg && typeof sg === 'object' && sg.name) {
+                        sub = '<div style="font-size:10pt;font-weight:800;color:#0f2744;margin-top:2mm;">' + esc(sg.role || '') + ' <span style="color:#dc2626;font-weight:900;-webkit-print-color-adjust:exact;print-color-adjust:exact;">' + esc(sg.name) + '</span></div>';
+                    }
                     return '<div style="flex:1;min-height:34mm;text-align:center;">' +
-                        '<div style="font-size:10pt;font-weight:800;color:#0f2744;border-bottom:.4mm solid #0f2744;padding-bottom:1.5mm;">' + esc(lbl) + '</div></div>';
+                        '<div style="font-size:10pt;font-weight:800;color:#0f2744;border-bottom:.4mm solid #0f2744;padding-bottom:1.5mm;">' + esc(lbl) + '</div>' + sub + '</div>';
                 }).join('') + '</div></div>';
         }
         html += '<div style="padding:0 4mm 3mm;">' + buildFooter() + '</div>';
