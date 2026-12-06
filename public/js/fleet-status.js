@@ -74,7 +74,7 @@
   }
 
   /* ───── بناء بيانات الطباعة ───── */
-  function buildPrint(cats, dateStr) {
+  function buildPrint(cats, dateStr, withStats) {
     var groups = cats.map(function (c) {
       var vs = state.vessels.filter(function (v) { return cat(v.len) === c; });
       var zm = {};
@@ -104,10 +104,40 @@
       });
       return { cat: c, zones: zones };
     }).filter(function (g) { return g.zones.length; });
-    return { date: dateStr || new Date().toISOString().slice(0, 10), groups: groups };
+    var out = { date: dateStr || new Date().toISOString().slice(0, 10), groups: groups };
+    if (withStats) out.stats = buildStats(cats, out.date);
+    return out;
   }
-  function doPrint(cats, dateStr) {
-    var d = buildPrint(cats, dateStr);
+  /* ───── إحصائيات الصفحة الأخيرة ───── */
+  function buildStats(cats, dateStr) {
+    var ref = new Date(dateStr + 'T00:00:00Z'), DAY = 86400000;
+    var vs = state.vessels.filter(function (v) { return cats.indexOf(cat(v.len)) !== -1; });
+    var isBad = function (v) { return v.status === 'معطب' || v.status === 'صيانة'; };
+    var zoneOf = function (v) { var z = (v.zone || '').trim(); return ZONE_ALIAS[z] || z; };
+    var rankOf = function (v) { var z = zoneOf(v); return ZONE_REGION[z] !== undefined ? ZONE_REGION[z] : regionRank(v.region || v.reg); };
+    var cnt = function (arr) { return { total: arr.length, ok: arr.filter(function (v) { return v.status === 'صالح'; }).length, maint: arr.filter(function (v) { return v.status === 'صيانة'; }).length, bad: arr.filter(function (v) { return v.status === 'معطب'; }).length }; };
+    var st = { total: cnt(vs), cats: [], regions: [], aging: [], buckets: [0, 0, 0, 0], top: [], faults: [], proc: { with: 0, without: 0 }, zonesBad: [] };
+    cats.forEach(function (c) { var a = vs.filter(function (v) { return cat(v.len) === c; }); if (a.length) { var o = cnt(a); o.name = c; st.cats.push(o); } });
+    REGION_ORDER.concat(['أخرى']).forEach(function (r, i) { var a = vs.filter(function (v) { return rankOf(v) === i; }); if (a.length) { var o = cnt(a); o.name = r; st.regions.push(o); } });
+    var days = [], fm = {}, zb = {};
+    vs.filter(isBad).forEach(function (v) {
+      var m = fmtDate(v.fDate).match(/^(\d{2})\/(\d{2})\/(\d{4})$/), d = null;
+      if (m) { d = Math.max(0, Math.round((ref - Date.UTC(+m[3], +m[2] - 1, +m[1])) / DAY)); days.push(d); st.buckets[d < 30 ? 0 : d < 90 ? 1 : d < 180 ? 2 : 3]++; }
+      st.top.push({ num: v.num || '', name: v.name || '', cat: cat(v.len), zone: zoneOf(v), brk: v.break || '', status: v.status, days: d });
+      var f = String(v.break || '').trim(); if (f) fm[f] = (fm[f] || 0) + 1;
+      var z = zoneOf(v) || '—'; zb[z] = (zb[z] || 0) + 1;
+      var sp = state.map[key(v)]; if (sp && sp.procedures) st.proc.with++; else st.proc.without++;
+    });
+    st.top = st.top.filter(function (x) { return x.days !== null; }).sort(function (a, b) { return b.days - a.days; }).slice(0, 7);
+    st.avgDays = days.length ? Math.round(days.reduce(function (a, b) { return a + b; }, 0) / days.length) : 0;
+    st.maxDays = days.length ? Math.max.apply(null, days) : 0;
+    st.faults = Object.keys(fm).map(function (k) { return { name: k, n: fm[k] }; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 6);
+    st.zonesBad = Object.keys(zb).map(function (k) { return { name: k, n: zb[k] }; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 6);
+    st.noDate = vs.filter(isBad).length - days.length;
+    return st;
+  }
+  function doPrint(cats, dateStr, withStats) {
+    var d = buildPrint(cats, dateStr, withStats);
     if (!d.groups.length) { toast('لا توجد مراكب في الفئات المختارة', true); return; }
     var w = window.open('about:blank', '_blank');
     try { localStorage.setItem('fleet_status_print', JSON.stringify(d)); } catch (e) { toast('تعذر تجهيز الطباعة', true); return; }
@@ -177,13 +207,14 @@
         return vs.length ? '<label class="fs-chk"><input type="checkbox" class="fsCat" value="' + c + '" ' + (!pre || pre === c ? 'checked' : '') + '> ' + c + '<small>' + vs.length + ' مركب • ' + bad + ' غير صالح</small></label>' : '';
       }).join('');
       var ov = modal('<h3>🖨️ طباعة بيان حالة الأسطول</h3><div class="sub">كل فئة تُطبع في صفحة منفردة بنموذج «بيان في حالة …».</div>' + rows +
+        '<label class="fs-chk" style="margin-top:12px"><input type="checkbox" id="fsStats" checked> 📊 إضافة صفحة الإحصائيات التحليلية في النهاية</label>' +
         '<label>تاريخ البيان</label><input type="date" id="fsDate" value="' + new Date().toISOString().slice(0, 10) + '">' +
         '<div class="fs-act"><button class="fs-b p" id="fsGo">🖨️ معاينة وطباعة</button><button class="fs-b s" id="fsX">إلغاء</button></div>');
       ov.querySelector('#fsX').onclick = function () { ov.remove(); };
       ov.querySelector('#fsGo').onclick = function () {
         var cs = [].slice.call(ov.querySelectorAll('.fsCat:checked')).map(function (x) { return x.value; });
         if (!cs.length) { toast('اختر فئة واحدة على الأقل', true); return; }
-        var dv = ov.querySelector('#fsDate').value; ov.remove(); doPrint(cs, dv);
+        var dv = ov.querySelector('#fsDate').value, ws = ov.querySelector('#fsStats').checked; ov.remove(); doPrint(cs, dv, ws);
       };
     }).catch(function () { toast('تعذر تحميل البيانات', true); });
   }
