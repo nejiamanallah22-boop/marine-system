@@ -67,6 +67,33 @@ tr.tot td{background:linear-gradient(90deg,var(--navy),var(--royal));color:var(-
 .foot{margin:4mm 9mm 0;padding-top:1.8mm;border-top:.5mm solid var(--gold);display:flex;justify-content:space-between;align-items:center;font-size:8.3pt;color:#334155;font-weight:700;position:relative;z-index:1}
 .dev{color:var(--royal);font-weight:900}
 .pg{background:var(--navy);color:var(--gold2);border-radius:3mm;padding:.3mm 3mm;font-weight:800}
+
+.stat .body{zoom:.8;padding-top:3mm}.stat .foot{margin-top:2mm}.stat .sign{margin-top:3mm}.st-grid{display:grid;grid-template-columns:1.15fr 1fr 1fr;gap:4mm;margin-top:4mm}
+.card{background:linear-gradient(180deg,#fff,#f4f8fe);border:.3mm solid #c5d4ec;border-radius:3mm;padding:3mm 3.5mm;position:relative;box-shadow:0 .6mm 1.6mm #0a2a5518;break-inside:avoid}
+.card:before{content:"";position:absolute;inset:0 0 auto 0;height:1.1mm;border-radius:3mm 3mm 0 0;background:linear-gradient(90deg,var(--gold),var(--gold2),var(--gold))}
+.card h3{margin:.8mm 0 2.5mm;font-size:10pt;font-weight:900;color:var(--navy);display:flex;align-items:center;gap:2mm}
+.card h3 i{font-style:normal;width:6mm;height:6mm;border-radius:50%;background:linear-gradient(135deg,var(--royal),var(--navy));color:var(--gold2);display:inline-flex;align-items:center;justify-content:center;font-size:8pt}
+.row{display:grid;grid-template-columns:22mm 1fr 14mm;gap:2mm;align-items:center;margin:1.6mm 0;font-size:8.6pt;font-weight:800;color:var(--navy)}
+.trk{height:3.4mm;background:#e4ebf6;border-radius:2mm;overflow:hidden;display:flex}
+.trk i{display:block;height:100%}
+.row em{font-style:normal;text-align:left;color:#475569;font-size:8.2pt}
+.donutbox{display:flex;align-items:center;gap:4mm}
+.legend div{display:flex;align-items:center;gap:2mm;font-size:8.8pt;font-weight:800;margin:1.2mm 0;color:var(--navy)}
+.legend i{width:3.2mm;height:3.2mm;border-radius:1mm;display:inline-block}
+.mini{width:100%;border-collapse:collapse;font-size:8.6pt;margin:0;border:0;border-radius:0}
+.mini th{padding:1.4mm .8mm;font-size:8.2pt;border-bottom:.8mm solid var(--gold)}
+.mini td{padding:1.2mm .8mm;border-left:0;border-bottom:.2mm solid #d3dcea;background:transparent!important}
+.mini td.nm{text-align:right;font-weight:900;color:var(--navy)}
+.mini tr.tt td{background:linear-gradient(90deg,var(--navy),var(--royal))!important;color:var(--gold2);font-weight:900}
+.insight{margin-top:4mm;display:grid;grid-template-columns:repeat(4,1fr);gap:3mm}
+.ins{border-radius:3mm;padding:2.2mm 3mm;color:#fff;font-weight:800;font-size:8.4pt;line-height:1.3;box-shadow:0 .6mm 1.6mm #0003}
+.ins b{display:block;font-size:17pt;font-weight:900}
+.i1{background:linear-gradient(135deg,#0d2a55,#2563eb)}.i2{background:linear-gradient(135deg,#7c2d12,#f97316)}.i3{background:linear-gradient(135deg,#4c1d95,#8b5cf6)}.i4{background:linear-gradient(135deg,#065f46,#10b981)}
+.rk{display:flex;gap:2mm;align-items:center;font-size:8.3pt;margin:1.3mm 0;font-weight:700;color:#1e293b}
+.rk span.no{width:5mm;height:5mm;border-radius:50%;background:var(--navy);color:var(--gold2);font-size:7.5pt;display:inline-flex;align-items:center;justify-content:center;font-weight:900;flex:none}
+.rk span.dd{margin-inline-start:auto;background:#fee2e2;color:#991b1b;border-radius:3mm;padding:0 2mm;font-weight:900;white-space:nowrap}
+.rk small{color:#64748b;font-weight:700}
+.note{margin-top:3mm;font-size:7.6pt;color:#64748b;font-weight:700;text-align:center}
 @media print{html,body{background:#fff}.bar{display:none}.sheet{margin:0;box-shadow:none;width:auto;border-radius:0}}
 </style></head><body>
 <div class="bar"><span id="info">جاري التحميل…</span><button onclick="print()">🖨️ طباعة</button></div>
@@ -129,9 +156,50 @@ tr.tot td{background:linear-gradient(90deg,var(--navy),var(--royal));color:var(-
       +'<div class="sign"><div>رئيس القسم</div><div>رئيس الإدارة</div></div></div>'
       +'<div class="foot"><span>منظومة الوسائل البحرية — '+esc(g.cat)+'</span><span class="pg">صفحة '+gi+' من '+d.groups.length+'</span><span class="dev">◆ جميع الحقوق محفوظة © '+dt.getFullYear()+' — المطور أمان الله ناجي ◆</span></div></section>';
   });
+
+  // ================= صفحة الإحصائيات =================
+  if(d.stats){
+    var S=d.stats,T=S.total,pc=function(a,b){return b?Math.round(a/b*100):0};
+    var COL={ok:'#10b981',mt:'#f59e0b',bad:'#ef4444'};
+    var stack=function(o){var t=o.total||1;return '<div class="trk"><i style="width:'+o.ok/t*100+'%;background:'+COL.ok+'"></i><i style="width:'+o.maint/t*100+'%;background:'+COL.mt+'"></i><i style="width:'+o.bad/t*100+'%;background:'+COL.bad+'"></i></div>'};
+    // donut
+    var R=15.5,C=2*Math.PI*R,acc=0,seg=function(v,c){var l=T.total?v/T.total*C:0,x='<circle cx="18" cy="18" r="'+R+'" fill="none" stroke="'+c+'" stroke-width="5.2" stroke-dasharray="'+l+' '+(C-l)+'" stroke-dashoffset="'+(-acc)+'" transform="rotate(-90 18 18)"/>';acc+=l;return x};
+    var donut='<svg viewBox="0 0 36 36" width="38mm" height="38mm"><circle cx="18" cy="18" r="'+R+'" fill="none" stroke="#e4ebf6" stroke-width="5.2"/>'+seg(T.ok,COL.ok)+seg(T.maint,COL.mt)+seg(T.bad,COL.bad)+'<text x="18" y="18.6" text-anchor="middle" style="font:900 6.6px Cairo,Tahoma,sans-serif;fill:#071a35">'+pc(T.ok,T.total)+'%</text><text x="18" y="23" text-anchor="middle" style="font:700 2.6px Cairo,Tahoma,sans-serif;fill:#64748b">الجاهزية</text></svg>';
+    var legend='<div class="legend"><div><i style="background:'+COL.ok+'"></i>صالح — '+Z(T.ok)+' ('+pc(T.ok,T.total)+'%)</div><div><i style="background:'+COL.mt+'"></i>صيانة — '+Z(T.maint)+' ('+pc(T.maint,T.total)+'%)</div><div><i style="background:'+COL.bad+'"></i>معطب — '+Z(T.bad)+' ('+pc(T.bad,T.total)+'%)</div></div>';
+    // categories table
+    var ct='<table class="mini"><thead><tr><th>الفئة</th><th>الجملة</th><th>صالح</th><th>صيانة</th><th>معطب</th><th>الجاهزية</th></tr></thead><tbody>'+S.cats.map(function(c){return '<tr><td class="nm">'+esc(c.name)+'</td><td>'+Z(c.total)+'</td><td style="color:#047857;font-weight:900">'+Z(c.ok)+'</td><td style="color:#b45309;font-weight:900">'+Z(c.maint)+'</td><td style="color:#b91c1c;font-weight:900">'+Z(c.bad)+'</td><td style="font-weight:900;color:#1e3a8a">'+pc(c.ok,c.total)+'%</td></tr>'}).join('')+'<tr class="tt"><td class="nm" style="color:#f3dc8a">المجموع</td><td>'+Z(T.total)+'</td><td>'+Z(T.ok)+'</td><td>'+Z(T.maint)+'</td><td>'+Z(T.bad)+'</td><td>'+pc(T.ok,T.total)+'%</td></tr></tbody></table>';
+    var catBars=S.cats.map(function(c){return '<div class="row"><span>'+esc(c.name)+'</span>'+stack(c)+'<em>'+pc(c.ok,c.total)+'%</em></div>'}).join('');
+    var regBars=S.regions.map(function(c){return '<div class="row"><span>'+esc(c.name)+'</span>'+stack(c)+'<em>'+Z(c.total)+'</em></div>'}).join('');
+    // aging buckets
+    var BL=['أقل من 30 يوماً','من 30 إلى 90 يوماً','من 90 إلى 180 يوماً','أكثر من 180 يوماً'],BC=['#10b981','#f59e0b','#f97316','#ef4444'],bmax=Math.max.apply(null,S.buckets.concat([1]));
+    var aging=S.buckets.map(function(n,i){return '<div class="row" style="grid-template-columns:30mm 1fr 10mm"><span>'+BL[i]+'</span><div class="trk"><i style="width:'+n/bmax*100+'%;background:'+BC[i]+'"></i></div><em>'+Z(n)+'</em></div>'}).join('');
+    var fmax=Math.max.apply(null,S.faults.map(function(f){return f.n}).concat([1]));
+    var faults=S.faults.length?S.faults.map(function(f){return '<div class="row" style="grid-template-columns:38mm 1fr 8mm"><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(f.name)+'</span><div class="trk"><i style="width:'+f.n/fmax*100+'%;background:linear-gradient(90deg,#16479a,#3b82f6)"></i></div><em>'+Z(f.n)+'</em></div>'}).join(''):'<div class="none" style="text-align:center">لا توجد بيانات</div>';
+    var zmax=Math.max.apply(null,S.zonesBad.map(function(f){return f.n}).concat([1]));
+    var zbad=S.zonesBad.length?S.zonesBad.map(function(f){return '<div class="row"><span>'+esc(f.name)+'</span><div class="trk"><i style="width:'+f.n/zmax*100+'%;background:linear-gradient(90deg,#b91c1c,#f87171)"></i></div><em>'+Z(f.n)+'</em></div>'}).join(''):'<div class="none" style="text-align:center">لا توجد وحدات معطبة</div>';
+    var top=S.top.length?S.top.map(function(x,i){return '<div class="rk"><span class="no">'+(i+1)+'</span><span>'+esc(x.num)+' '+esc(x.name)+' <small>— '+esc(x.zone||'')+(x.brk?' — '+esc(x.brk):'')+'</small></span><span class="dd">'+x.days+' يوم</span></div>'}).join(''):'<div class="none" style="text-align:center">لا توجد وحدات معطبة</div>';
+    var bad=T.bad+T.maint, pw=S.proc.with, pcov=pc(pw,bad);
+    html+='<section class="sheet stat"><div class="band"></div><div class="body">'
+      +'<div class="top"><div class="org"><b>الجمهورية التونسية</b>وزارة الداخلية<br>الإدارة العامة للحرس الوطني<br>الإدارة العامة لحرس الحدود<br>إدارة إسناد الوحدات البحرية</div>'
+      +'<div><div class="sys">منظومة الوسائل البحرية</div><h1>اللوحة الإحصائية لحالة <span>الأسطول البحري</span></h1></div>'
+      +'<div class="org l"><div class="emb"><i></i></div><span class="dt">العوينة في: '+dateNum+'</span></div></div>'
+      +'<div class="insight"><div class="ins i1"><b>'+Z(T.total)+'</b>إجمالي الوحدات المشمولة</div><div class="ins i2"><b>'+Z(bad)+'</b>وحدات غير جاهزة (معطب + صيانة)</div><div class="ins i3"><b>'+S.avgDays+' يوم</b>متوسط مدة التعطّل (الأقصى '+S.maxDays+')</div><div class="ins i4"><b>'+pcov+'%</b>وحدات لها إجراءات مسجَّلة ('+Z(pw)+' من '+Z(bad)+')</div></div>'
+      +'<div class="st-grid">'
+      +'<div class="card"><h3><i>◔</i>التوزيع العام للأسطول</h3><div class="donutbox">'+donut+legend+'</div></div>'
+      +'<div class="card"><h3><i>▤</i>الجاهزية حسب الفئة</h3>'+catBars+'<div class="note" style="margin-top:1.5mm">أخضر صالح • برتقالي صيانة • أحمر معطب</div></div>'
+      +'<div class="card"><h3><i>⌖</i>التوزيع حسب الإقليم</h3>'+regBars+'</div>'
+      +'</div>'
+      +'<div class="st-grid" style="grid-template-columns:1.25fr 1fr 1fr">'
+      +'<div class="card"><h3><i>▦</i>جدول الفئات</h3>'+ct+'</div>'
+      +'<div class="card"><h3><i>⏱</i>أقدمية الأعطاب</h3>'+aging+'<div class="note">'+(S.noDate?S.noDate+' وحدة بلا تاريخ عطب مسجَّل':'جميع الوحدات لها تاريخ عطب')+'</div><h3 style="margin-top:3mm"><i>⚠</i>أكثر المناطق تعطّلاً</h3>'+zbad+'</div>'
+      +'<div class="card"><h3><i>★</i>الأطول تعطّلاً</h3>'+top+'<h3 style="margin-top:3mm"><i>⚙</i>أكثر الأعطال تكراراً</h3>'+faults+'</div>'
+      +'</div>'
+      +'<div class="sign"><div>رئيس القسم</div><div>رئيس الإدارة</div></div></div>'
+      +'<div class="foot"><span>منظومة الوسائل البحرية — اللوحة الإحصائية</span><span class="pg">صفحة '+(gi+1)+' من '+(d.groups.length+1)+'</span><span class="dev">◆ جميع الحقوق محفوظة © '+dt.getFullYear()+' — المطور أمان الله ناجي ◆</span></div></section>';
+  }
   root.innerHTML=html;
   document.title='بيان في حالة الأسطول '+dateTxt;
-  document.getElementById('info').textContent=d.groups.length+' صفحة/فئة — '+dateTxt;
+  document.getElementById('info').textContent=(d.groups.length+(d.stats?1:0))+' صفحة — '+dateTxt;
   if(new URLSearchParams(location.search).get('auto')==='1')setTimeout(function(){print()},500);
 })();
 </script></body></html>
