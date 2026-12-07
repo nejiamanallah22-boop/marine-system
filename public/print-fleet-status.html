@@ -120,6 +120,8 @@ tr.tot td{background:linear-gradient(90deg,var(--navy),var(--royal));color:var(-
 .rd tr.sum td{background:linear-gradient(90deg,#fdf3cf,#f3dc8a)!important;color:var(--navy);font-weight:900;border-top:.4mm solid var(--gold)}
 .rd tr.grand td{background:linear-gradient(90deg,var(--navy),var(--royal))!important;color:var(--gold2);font-weight:900;font-size:10pt}
 .rd td.rg{background:linear-gradient(135deg,var(--royal),#1f63c7)!important;color:#fff;font-weight:900;font-size:10pt}
+.rd td.rg.sm{font-size:7.6pt;line-height:1.35;padding:1mm}
+.rd tr.ud td{background:#f8fafc!important;font-size:8pt;color:#334155;font-weight:700;text-align:center}.rd tr.ud b{color:#b91c1c}
 .rd tr.rt td{border-top:.5mm solid var(--royal)}
 .rtl{margin:4mm 0 0;font-size:11pt;font-weight:900;color:var(--navy);text-align:center;display:flex;align-items:center;gap:3mm}
 .rtl:before,.rtl:after{content:"";flex:1;height:.5mm;background:linear-gradient(90deg,transparent,var(--gold),transparent)}
@@ -273,10 +275,11 @@ tr.tot td{background:linear-gradient(90deg,var(--navy),var(--royal));color:var(-
       var rows=rg.rows.map(function(o,i){return {o:o,i:i}}).filter(function(x){return x.o.n||ri<4});
       var rs=rows.length;
       rows.forEach(function(x,k){
-        rb+='<tr'+(k===0?' class="rt"':'')+'>'+(k===0?'<td class="rg" rowspan="'+(rs+1)+'">'+esc(rg.name)+'</td>':'')+'<td class="no">'+Z(k+1)+'</td><td class="nm">'+esc(RD.types[x.i])+'</td><td class="tt">'+Z(x.o.n)+'</td>'+cell(x.o,'ok')+cell(x.o,'bd')+'</tr>';
+        rb+='<tr'+(k===0?' class="rt"':'')+'>'+(k===0?'<td class="rg'+(rg.name.length>14?' sm':'')+'" rowspan="'+(rs+1+(rg.units?1:0))+'">'+esc(rg.name)+'</td>':'')+'<td class="no">'+Z(k+1)+'</td><td class="nm">'+esc(RD.types[x.i])+'</td><td class="tt">'+Z(x.o.n)+'</td>'+cell(x.o,'ok')+cell(x.o,'bd')+'</tr>';
       });
       var s=rg.rows.reduce(function(a,o){return {n:a.n+o.n,ok:a.ok+o.ok,bad:a.bad+o.bad}},{n:0,ok:0,bad:0});
-      rb+='<tr class="sum"><td colspan="2">مجموع '+esc(rg.name)+'</td><td>'+Z(s.n)+'</td><td><small>(%'+(s.n?Math.round(s.ok/s.n*100):0)+')</small>'+Z(s.ok)+'</td><td><small>(%'+(s.n?Math.round(s.bad/s.n*100):0)+')</small>'+Z(s.bad)+'</td></tr>';
+      rb+='<tr class="sum"><td colspan="2">'+(rg.name.length>14?'المجموع':'مجموع '+esc(rg.name))+'</td><td>'+Z(s.n)+'</td><td><small>(%'+(s.n?Math.round(s.ok/s.n*100):0)+')</small>'+Z(s.ok)+'</td><td><small>(%'+(s.n?Math.round(s.bad/s.n*100):0)+')</small>'+Z(s.bad)+'</td></tr>';
+      if(rg.units){rb+='<tr class="ud"><td colspan="5">توزيع الوحدات: '+rg.units.map(function(u){return esc(u.city)+' <b>'+Z(u.n)+'</b>'}).join(' &nbsp;•&nbsp; ')+'</td></tr>'}
     });
     var t2='<table class="rd"><colgroup><col style="width:12%"><col style="width:6%"><col style="width:30%"><col style="width:12%"><col style="width:20%"><col style="width:20%"></colgroup><thead><tr><th>الإقليم</th><th>ع/ر</th><th>نوع الوسيلة</th><th>العدد الجملي</th><th class="g">صالح للعمل</th><th class="r">غير صالح للعمل</th></tr></thead><tbody>'+rb+'</tbody></table>';
     readyHtml='<section class="sheet stat ready"><div class="band"></div><div class="body">'
