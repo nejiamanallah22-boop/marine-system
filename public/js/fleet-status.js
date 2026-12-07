@@ -74,7 +74,7 @@
   }
 
   /* ───── بناء بيانات الطباعة ───── */
-  function buildPrint(cats, dateStr, withStats) {
+  function buildPrint(cats, dateStr, withStats, withReady) {
     var groups = cats.map(function (c) {
       var vs = state.vessels.filter(function (v) { return cat(v.len) === c; });
       var zm = {};
@@ -106,7 +106,36 @@
     }).filter(function (g) { return g.zones.length; });
     var out = { date: dateStr || new Date().toISOString().slice(0, 10), groups: groups };
     if (withStats) out.stats = buildStats(cats, out.date);
+    if (withReady) out.ready = buildReady();
     return out;
+  }
+  /* ───── جاهزية الأسطول (الصفحة الأولى) ───── */
+  var READY_TYPES = ['النسور (الطوافات)', 'الخوافر', 'زورق سريع 12 متر', 'البروق (زورق سريع 11 متر)', 'زورق سريع صقر', 'زورق مزدوج'];
+  function readyType(v) {
+    var c = cat(v.len), n = parseFloat(v.len);
+    if (c === 'طوافات') return 0; if (c === 'خوافر') return 1;
+    if (c === 'البروق') return 3; if (c === 'صقور') return n === 12 ? 2 : 4;
+    return 5;
+  }
+  function buildReady() {
+    var mk = function () { return { n: 0, ok: 0, bad: 0 }; };
+    var add = function (o, v) { o.n++; if (v.status === 'صالح') o.ok++; else o.bad++; };
+    var total = READY_TYPES.map(mk);
+    var regNames = REGION_ORDER.concat(['قبيبة', 'وحدات الصيانة والإسناد']);
+    var regs = regNames.map(function () { return READY_TYPES.map(mk); });
+    state.vessels.forEach(function (v) {
+      var t = readyType(v), r = String(v.region || v.reg || ''), gi;
+      add(total[t], v);
+      if (r.indexOf('قبيبة') !== -1) gi = 4; else if (r.indexOf('وحدة') !== -1) gi = 5; else { gi = regionRank(r); if (gi > 3) gi = -1; }
+      if (gi >= 0) add(regs[gi][t], v);
+    });
+    var sum = function (idx) { var o = mk(); idx.forEach(function (i) { o.n += total[i].n; o.ok += total[i].ok; o.bad += total[i].bad; }); return o; };
+    return {
+      types: READY_TYPES, total: total,
+      groups: [{ label: 'خ', name: 'الوحدات الكبرى (نسور + خوافر)', v: sum([0, 1]) }, { label: 'زس', name: 'الزوارق السريعة', v: sum([2, 3, 4]) }, { label: 'زم', name: 'الزوارق المزدوجة', v: sum([5]) }],
+      grand: sum([0, 1, 2, 3, 4, 5]),
+      regions: regNames.map(function (nm, i) { return { name: nm, rows: regs[i] }; }).filter(function (r) { return r.rows.some(function (x) { return x.n; }); })
+    };
   }
   /* ───── إحصائيات الصفحة الأخيرة ───── */
   function buildStats(cats, dateStr) {
@@ -159,8 +188,8 @@
 
     return st;
   }
-  function doPrint(cats, dateStr, withStats) {
-    var d = buildPrint(cats, dateStr, withStats);
+  function doPrint(cats, dateStr, withStats, withReady) {
+    var d = buildPrint(cats, dateStr, withStats, withReady);
     if (!d.groups.length) { toast('لا توجد مراكب في الفئات المختارة', true); return; }
     var w = window.open('about:blank', '_blank');
     try { localStorage.setItem('fleet_status_print', JSON.stringify(d)); } catch (e) { toast('تعذر تجهيز الطباعة', true); return; }
@@ -230,6 +259,7 @@
         return vs.length ? '<label class="fs-chk"><input type="checkbox" class="fsCat" value="' + c + '" ' + (!pre || pre === c ? 'checked' : '') + '> ' + c + '<small>' + vs.length + ' مركب • ' + bad + ' غير صالح</small></label>' : '';
       }).join('');
       var ov = modal('<h3>🖨️ طباعة بيان حالة الأسطول</h3><div class="sub">كل فئة تُطبع في صفحة منفردة بنموذج «بيان في حالة …».</div>' + rows +
+        '<label class="fs-chk" style="margin-top:12px"><input type="checkbox" id="fsReady" checked> 🚢 إضافة صفحة جاهزية الأسطول (جدولا الأصناف والأقاليم) في البداية</label>' +
         '<label class="fs-chk" style="margin-top:12px"><input type="checkbox" id="fsStats" checked> 📊 إضافة صفحة الإحصائيات التحليلية في النهاية</label>' +
         '<label>تاريخ البيان</label><input type="date" id="fsDate" value="' + new Date().toISOString().slice(0, 10) + '">' +
         '<div class="fs-act"><button class="fs-b p" id="fsGo">🖨️ معاينة وطباعة</button><button class="fs-b s" id="fsX">إلغاء</button></div>');
@@ -237,7 +267,7 @@
       ov.querySelector('#fsGo').onclick = function () {
         var cs = [].slice.call(ov.querySelectorAll('.fsCat:checked')).map(function (x) { return x.value; });
         if (!cs.length) { toast('اختر فئة واحدة على الأقل', true); return; }
-        var dv = ov.querySelector('#fsDate').value, ws = ov.querySelector('#fsStats').checked; ov.remove(); doPrint(cs, dv, ws);
+        var dv = ov.querySelector('#fsDate').value, ws = ov.querySelector('#fsStats').checked, wr = ov.querySelector('#fsReady').checked; ov.remove(); doPrint(cs, dv, ws, wr);
       };
     }).catch(function () { toast('تعذر تحميل البيانات', true); });
   }
