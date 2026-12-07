@@ -121,7 +121,8 @@
     var mk = function () { return { n: 0, ok: 0, bad: 0 }; };
     var add = function (o, v) { o.n++; if (v.status === 'صالح') o.ok++; else o.bad++; };
     var total = READY_TYPES.map(mk);
-    var regNames = REGION_ORDER.concat(['قبيبة', 'وحدات الصيانة والإسناد']);
+    var unitLabel = 'إدارة إسناد الوحدات البحرية (وحدات الصيانة والإسناد البحري بتونس والمنستير وصفاقس وجرجيس)';
+    var regNames = REGION_ORDER.concat(['قبيبة', unitLabel]);
     var regs = regNames.map(function () { return READY_TYPES.map(mk); });
     state.vessels.forEach(function (v) {
       var t = readyType(v), r = String(v.region || v.reg || ''), gi;
@@ -129,12 +130,16 @@
       if (r.indexOf('قبيبة') !== -1) gi = 4; else if (r.indexOf('وحدة') !== -1) gi = 5; else { gi = regionRank(r); if (gi > 3) gi = -1; }
       if (gi >= 0) add(regs[gi][t], v);
     });
+    var unitList = ['تونس', 'المنستير', 'صفاقس', 'جرجيس'].map(function (c) {
+      var n = 0; state.vessels.forEach(function (v) { var r = String(v.region || v.reg || ''); if (r.indexOf('وحدة') !== -1 && r.indexOf(c) !== -1) n++; });
+      return { city: c, n: n };
+    });
     var sum = function (idx) { var o = mk(); idx.forEach(function (i) { o.n += total[i].n; o.ok += total[i].ok; o.bad += total[i].bad; }); return o; };
     return {
       types: READY_TYPES, total: total,
       groups: [{ label: 'خ', name: 'الوحدات الكبرى (نسور + خوافر)', v: sum([0, 1]) }, { label: 'زس', name: 'الزوارق السريعة', v: sum([2, 3, 4]) }, { label: 'زم', name: 'الزوارق المزدوجة', v: sum([5]) }],
       grand: sum([0, 1, 2, 3, 4, 5]),
-      regions: regNames.map(function (nm, i) { return { name: nm, rows: regs[i] }; }).filter(function (r) { return r.rows.some(function (x) { return x.n; }); })
+      regions: regNames.map(function (nm, i) { return { name: nm, rows: regs[i], units: i === 5 ? unitList : null }; }).filter(function (r) { return r.rows.some(function (x) { return x.n; }); })
     };
   }
   /* ───── إحصائيات الصفحة الأخيرة ───── */
