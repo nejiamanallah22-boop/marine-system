@@ -68,7 +68,7 @@ tr.tot td{background:linear-gradient(90deg,var(--navy),var(--royal));color:var(-
 .dev{color:var(--royal);font-weight:900}
 .pg{background:var(--navy);color:var(--gold2);border-radius:3mm;padding:.3mm 3mm;font-weight:800}
 
-.stat .body{zoom:.8;padding-top:3mm}.stat .foot{margin-top:2mm}.stat .sign{margin-top:3mm}.st-grid{display:grid;grid-template-columns:1.15fr 1fr 1fr;gap:4mm;margin-top:4mm}
+.stat:not(.ready) .body{zoom:.8;padding-top:3mm}.stat .foot{margin-top:2mm}.stat .sign{margin-top:3mm}.st-grid{display:grid;grid-template-columns:1.15fr 1fr 1fr;gap:4mm;margin-top:4mm}
 .card{background:linear-gradient(180deg,#fff,#f4f8fe);border:.3mm solid #c5d4ec;border-radius:3mm;padding:3mm 3.5mm;position:relative;box-shadow:0 .6mm 1.6mm #0a2a5518;break-inside:avoid}
 .card:before{content:"";position:absolute;inset:0 0 auto 0;height:1.1mm;border-radius:3mm 3mm 0 0;background:linear-gradient(90deg,var(--gold),var(--gold2),var(--gold))}
 .card h3{margin:.8mm 0 2.5mm;font-size:10pt;font-weight:900;color:var(--navy);display:flex;align-items:center;gap:2mm}
@@ -101,6 +101,28 @@ tr.tot td{background:linear-gradient(90deg,var(--navy),var(--royal));color:var(-
 .rf td.c{font-weight:800;color:#1e3a8a}
 .rf td.tot{font-weight:900;color:var(--navy);background:#e8f0fd!important}
 .ref{display:inline-block;margin-top:1mm;font-weight:900;color:var(--royal);letter-spacing:.3px;white-space:pre}
+
+@page ready{size:A4 portrait;margin:6mm 7mm}
+.sheet.ready{page:ready;width:196mm}
+.ready .body{padding:2mm 6mm 0;zoom:.66}.ready .rd td{line-height:1.25}.ready .foot{margin-top:1mm}
+.ready .top{grid-template-columns:1fr 1.4fr 1fr}
+.ready h1{font-size:13.5pt;padding:1.6mm 3mm;line-height:1.5}
+.ready .emb{width:14mm;height:14mm}.ready .emb i{width:8.5mm;height:8.5mm}
+.rd{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;font-size:9pt;border:.45mm solid var(--navy);border-radius:2mm;overflow:hidden;margin-top:3mm}
+.rd th{background:linear-gradient(180deg,var(--royal),var(--navy));color:#fff;padding:1.8mm .8mm;border-left:1px solid #ffffff2e;border-bottom:1mm solid var(--gold);font-size:8.8pt;font-weight:800;text-align:center}
+.rd th.g{background:linear-gradient(180deg,#10b981,#065f46)}.rd th.r{background:linear-gradient(180deg,#dc2626,#7f1d1d)}
+.rd td{border-left:1px solid #d3dcea;border-bottom:1px solid #d3dcea;padding:.7mm 1.2mm;text-align:center;font-weight:800;color:var(--navy)}
+.rd tr:nth-child(even) td{background:#f1f6fd}
+.rd td.nm{text-align:right;color:#0f2744}.rd td.no{color:#fff;font-weight:900;background:var(--royal)!important}
+.rd td.ok{background:#d1fae5!important;color:#047857}.rd td.bd{background:#fee2e2!important;color:#b91c1c}
+.rd td.tt{background:#e8f0fd!important;font-weight:900}
+.rd td small{font-size:7.6pt;font-weight:800;opacity:.85;margin-inline-end:1.2mm}
+.rd tr.sum td{background:linear-gradient(90deg,#fdf3cf,#f3dc8a)!important;color:var(--navy);font-weight:900;border-top:.4mm solid var(--gold)}
+.rd tr.grand td{background:linear-gradient(90deg,var(--navy),var(--royal))!important;color:var(--gold2);font-weight:900;font-size:10pt}
+.rd td.rg{background:linear-gradient(135deg,var(--royal),#1f63c7)!important;color:#fff;font-weight:900;font-size:10pt}
+.rd tr.rt td{border-top:.5mm solid var(--royal)}
+.rtl{margin:4mm 0 0;font-size:11pt;font-weight:900;color:var(--navy);text-align:center;display:flex;align-items:center;gap:3mm}
+.rtl:before,.rtl:after{content:"";flex:1;height:.5mm;background:linear-gradient(90deg,transparent,var(--gold),transparent)}
 @media print{html,body{background:#fff}.bar{display:none}.sheet{margin:0;box-shadow:none;width:auto;border-radius:0}}
 </style></head><body>
 <div class="bar"><span id="info">جاري التحميل…</span><button onclick="print()">🖨️ طباعة</button></div>
@@ -235,7 +257,38 @@ tr.tot td{background:linear-gradient(90deg,var(--navy),var(--royal));color:var(-
       +'</div>'
       +'<div class="foot"><span>منظومة الوسائل البحرية — جدول التعزيز</span><span class="pg">صفحة '+(gi+2)+' من '+(d.groups.length+2)+'</span><span class="dev">◆ جميع الحقوق محفوظة © '+dt.getFullYear()+' — المطور أمان الله ناجي ◆</span></div></section>';
   }
+
+  // ================= صفحة الجاهزية (أول صفحة) =================
+  var readyHtml='';
+  if(d.ready){
+    var RD=d.ready, cell=function(o,cls){var p=o.n?Math.round((cls==='ok'?o.ok:o.bad)/o.n*100):0,v=cls==='ok'?o.ok:o.bad;return o.n?'<td class="'+cls+'"><small>(%'+p+')</small>'+Z(v)+'</td>':'<td class="'+cls+'">'+Z(0)+'</td>'};
+    var rowOf=function(i,label,o){return '<tr><td class="no">'+Z(i+1)+'</td><td class="nm">'+esc(label)+'</td><td class="tt">'+Z(o.n)+'</td>'+cell(o,'ok')+cell(o,'bd')+'</tr>'};
+    var sumRow=function(lbl,o,cls){return '<tr class="'+cls+'"><td colspan="2">'+lbl+'</td><td>'+Z(o.n)+'</td><td><small>(%'+(o.n?Math.round(o.ok/o.n*100):0)+')</small>'+Z(o.ok)+'</td><td><small>(%'+(o.n?Math.round(o.bad/o.n*100):0)+')</small>'+Z(o.bad)+'</td></tr>'};
+    var t1='<table class="rd"><colgroup><col style="width:8%"><col style="width:38%"><col style="width:14%"><col style="width:20%"><col style="width:20%"></colgroup><thead><tr><th>ع/ر</th><th>نوع الوسيلة</th><th>العدد الجملي</th><th class="g">صالح للعمل</th><th class="r">غير صالح للعمل</th></tr></thead><tbody>'
+      +RD.types.map(function(t,i){return rowOf(i,t,RD.total[i])}).join('')
+      +RD.groups.map(function(g){return sumRow('المجموع حسب الصنف — '+g.label+' : '+esc(g.name),g.v,'sum')}).join('')
+      +sumRow('مجموع الوحدات البحرية العامة',RD.grand,'grand')+'</tbody></table>';
+    var rb='';
+    RD.regions.forEach(function(rg,ri){
+      var rows=rg.rows.map(function(o,i){return {o:o,i:i}}).filter(function(x){return x.o.n||ri<4});
+      var rs=rows.length;
+      rows.forEach(function(x,k){
+        rb+='<tr'+(k===0?' class="rt"':'')+'>'+(k===0?'<td class="rg" rowspan="'+(rs+1)+'">'+esc(rg.name)+'</td>':'')+'<td class="no">'+Z(k+1)+'</td><td class="nm">'+esc(RD.types[x.i])+'</td><td class="tt">'+Z(x.o.n)+'</td>'+cell(x.o,'ok')+cell(x.o,'bd')+'</tr>';
+      });
+      var s=rg.rows.reduce(function(a,o){return {n:a.n+o.n,ok:a.ok+o.ok,bad:a.bad+o.bad}},{n:0,ok:0,bad:0});
+      rb+='<tr class="sum"><td colspan="2">مجموع '+esc(rg.name)+'</td><td>'+Z(s.n)+'</td><td><small>(%'+(s.n?Math.round(s.ok/s.n*100):0)+')</small>'+Z(s.ok)+'</td><td><small>(%'+(s.n?Math.round(s.bad/s.n*100):0)+')</small>'+Z(s.bad)+'</td></tr>';
+    });
+    var t2='<table class="rd"><colgroup><col style="width:12%"><col style="width:6%"><col style="width:30%"><col style="width:12%"><col style="width:20%"><col style="width:20%"></colgroup><thead><tr><th>الإقليم</th><th>ع/ر</th><th>نوع الوسيلة</th><th>العدد الجملي</th><th class="g">صالح للعمل</th><th class="r">غير صالح للعمل</th></tr></thead><tbody>'+rb+'</tbody></table>';
+    readyHtml='<section class="sheet stat ready"><div class="band"></div><div class="body">'
+      +'<div class="top"><div class="org"><b>الجمهورية التونسية</b>وزارة الداخلية<br>الإدارة العامة للحرس الوطني<br>الإدارة العامة لحرس الحدود<br>إدارة إسناد الوحدات البحرية<br><span class="ref">ع/'+'&nbsp;'.repeat(14)+'/دد</span></div>'
+      +'<div><div class="sys">منظومة الوسائل البحرية</div><h1>جاهزية الأسطول البحري بالإدارة العامة لحرس الحدود بتاريخ <span>'+dateNum+'</span></h1></div>'
+      +'<div class="org l"><div class="emb"><i></i></div><span class="dt">العوينة في: '+dateNum+'</span></div></div>'
+      +t1+'<div class="rtl">جاهزية الأسطول البحري حسب الأقاليم</div>'+t2
+      +'</div><div class="foot"><span>منظومة الوسائل البحرية — جاهزية الأسطول</span><span class="pg"></span><span class="dev">◆ جميع الحقوق محفوظة © '+dt.getFullYear()+' — المطور أمان الله ناجي ◆</span></div></section>';
+  }
+  html=readyHtml+html;
   root.innerHTML=html;
+  (function(){var sh=document.querySelectorAll('.sheet');sh.forEach(function(s,i){var pg=s.querySelector('.pg');if(pg)pg.textContent='صفحة '+(i+1)+' من '+sh.length})})();
   document.title='بيان في حالة الأسطول '+dateTxt;
   document.getElementById('info').textContent=document.querySelectorAll('.sheet').length+' صفحة — '+dateTxt;
   if(new URLSearchParams(location.search).get('auto')==='1')setTimeout(function(){print()},500);
