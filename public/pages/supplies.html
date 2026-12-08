@@ -443,7 +443,7 @@ body.dark h4.sub{color:var(--gold-l)}
       <div class="fg"><label>الوحدة الحالية <span class="req">*</span></label><input class="fc" id="ve_unit" maxlength="120" list="recList"></div>
       <div class="fg full"><label>ملاحظة</label><input class="fc" id="ve_note" maxlength="300"></div>
     </div>
-    <h4 class="sub" style="margin-top:16px"><i class="fas fa-list"></i> التجهيز المسحوب</h4>
+    <h4 class="sub" style="margin-top:16px"><i class="fas fa-list"></i> التحميل المسحوب</h4>
     <div class="vl-box"><div class="vl-head"><span>المادة</span><span>الكمية</span><span></span></div><div id="veLines"></div></div>
   </div>
   <div class="m-foot"><button class="btn btn-ok" id="ve_save"><i class="fas fa-check"></i> حفظ التعديل</button><button class="btn btn-line" id="ve_print"><i class="fas fa-print"></i> طباعة</button><button class="btn btn-line" data-close="veModal">إلغاء</button></div>
@@ -484,7 +484,7 @@ body.dark h4.sub{color:var(--gold-l)}
       <div class="fg"><label>التاريخ</label><input class="fc" type="date" id="is_date"></div>
       <div class="fg full"><label>ملاحظة</label><input class="fc" id="is_note" maxlength="300"></div>
     </div>
-    <h4 class="sub"><i class="fas fa-list"></i> التجهيز المسحوب</h4>
+    <h4 class="sub"><i class="fas fa-list"></i> التحميل المسحوب</h4>
     <div id="isLines"></div>
     <button type="button" class="btn btn-line" id="is_add" style="margin-top:8px"><i class="fas fa-plus"></i> إضافة مادة</button>
   </div>
@@ -970,13 +970,13 @@ body.dark h4.sub{color:var(--gold-l)}
       { title: '١) بيانات الوصل', widths: ['', ''], columns: ['رقم الوصل', 'التاريخ'], rows: [[{ text: docNo, bold: true }, { text: fmtDate(d.date), bold: true }]] },
       { title: '٢) بيانات المتسلِّم', widths: ['', '', '34mm', ''], columns: ['الاسم', 'اللقب', 'الرقم الشخصي', 'الوحدة الحالية'],
         rows: [[{ text: d.firstName || '—', bold: true }, { text: d.lastName || '—', bold: true }, { text: d.personalId || '—', bold: true }, { text: d.unit || '—', bold: true }]] },
-      { title: '٣) التجهيز المسحوب', widths: ['10mm', '', '34mm', '22mm', '24mm'], columns: ['#', 'المادة', 'النوع / المقاس', 'الوحدة', 'الكمية'],
+      { title: '٣) التحميل المسحوب', widths: ['10mm', '', '34mm', '22mm', '24mm'], columns: ['#', 'المادة', 'النوع / المقاس', 'الوحدة', 'الكمية'],
         rows: snap.map(function (x, k) { return [k + 1, { text: x.name, align: 'right', bold: true }, x.variant || '—', x.unit || '—', { text: fmtN(x.qty), bold: true }]; })
           .concat([[{ text: 'المجموع', bold: true }, '', '', '', { text: fmtN(snap.reduce(function (a, x) { return a + x.qty; }, 0)), bold: true }]]) }
     ];
     if (d.note) tables.push({ title: '٤) ملاحظة', columns: ['ملاحظة'], rows: [[{ text: d.note, align: 'right' }]] });
-    sendPrint({ title: 'وصل سحب تجهيزات', sectionTitle: 'رقم الوصل: ' + docNo + '  ·  التاريخ: ' + fmtDate(d.date),
-      stats: [], tables: tables, signatures: [{ label: 'المسلِّم: رئيس قسم التجهيز', role: 'الوكيل', name: '  أمان الله ناجي رقم: 49940' }, 'المتسلِّم'] });
+    sendPrint({ onePage: true, portrait: true, title: 'وصل سحب تجهيزات', sectionTitle: 'رقم الوصل: ' + docNo + '  ·  التاريخ: ' + fmtDate(d.date),
+      stats: [], tables: tables, signatures: [{ label: 'المسلِّم: رئيس قسم التجهيز', role: 'الوكيل', name: 'أمان الله ناجي' }, 'المتسلِّم'] });
   }
   /* ═══ تعديل / حذف الحركات والوصولات ═══ */
   function moveActs(m) {
