@@ -743,6 +743,19 @@
                         autocomplete="username"
                         maxlength="64"
                         placeholder="اسم المستخدم">
+                    <span class="form-hint">يُستعمل فقط لتسجيل الدخول — ليس الاسم الذي يظهر في النظام</span>
+                </div>
+
+                <div class="form-group">
+                    <label>
+                        🎖️ الاسم الكامل (يظهر في النظام)
+                    </label>
+                    <input
+                        type="text"
+                        id="userFullName"
+                        maxlength="100"
+                        placeholder="مثال: العريف فلان الفلاني">
+                    <span class="form-hint">هذا هو الاسم الذي يراه المستخدم عند دخوله، ويظهر في التوقيعات والسجلّات. اتركه فارغاً لاستعمال اسم المستخدم.</span>
                 </div>
 
                 <div class="form-group">
@@ -1576,6 +1589,7 @@
             el = $('formTitle'); if (el) el.textContent = '✏️ تعديل مستخدم';
             el = $('userId'); if (el) el.value = normalizedId;
             el = $('userUsername'); if (el) el.value = user.username || '';
+            el = $('userFullName'); if (el) el.value = (user.name && user.name !== user.username) ? user.name : '';
             el = $('userEmail'); if (el) el.value = user.email || '';
             el = $('userPassword'); if (el) el.value = '';
             el = $('userRole'); if (el) el.value = normalizeRole(user.role);
@@ -1657,6 +1671,7 @@
 
             var idEl = $('userId');
             var usernameEl = $('userUsername');
+            var fullNameEl = $('userFullName');
             var emailEl = $('userEmail');
             var passwordEl = $('userPassword');
             var roleEl = $('userRole');
@@ -1667,6 +1682,7 @@
 
             var id = normalizeId(idEl ? idEl.value : '');
             var username = usernameEl.value.trim();
+            var fullName = fullNameEl ? fullNameEl.value.trim() : '';
             var email = emailEl.value.trim();
             var password = passwordEl.value;
             var role = roleEl.value;
@@ -1689,6 +1705,7 @@
 
             var payload = {
                 username: username,
+                name: fullName || username,
                 email: email,
                 role: role,
                 region: region,
