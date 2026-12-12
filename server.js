@@ -1568,6 +1568,30 @@ function formatMaintenance(log) {
     }));
     console.log('✅ Uploads served from:', uploadsDir);
 
+    // ============ تخزين محلي للملفات والصور (بديل Cloudinary — يعمل بلا إنترنت) ============
+    function saveFileLocally(file, subfolder) {
+        const folderPath = path.join(uploadsDir, subfolder);
+        if (!fs.existsSync(folderPath)) fs.mkdirSync(folderPath, { recursive: true });
+        const rawExt = path.extname(file.originalname || '').toLowerCase();
+        const ext = /^\.[a-z0-9]{1,5}$/.test(rawExt) ? rawExt
+            : (file.mimetype && /^[a-z0-9.+-]{1,20}$/i.test(file.mimetype.split('/')[1] || '')
+                ? '.' + file.mimetype.split('/')[1] : '');
+        const filename = Date.now().toString(36) + '-' + crypto.randomBytes(10).toString('hex') + ext;
+        fs.writeFileSync(path.join(folderPath, filename), file.buffer);
+        return {
+            secure_url: '/uploads/' + subfolder + '/' + filename,
+            public_id: subfolder + '/' + filename,
+            bytes: file.buffer.length
+        };
+    }
+    function deleteLocalFile(publicId) {
+        if (!publicId || typeof publicId !== 'string') return;
+        const fullPath = path.join(uploadsDir, publicId);
+        const resolved = path.resolve(fullPath);
+        if (!resolved.startsWith(path.resolve(uploadsDir) + path.sep)) return; // أمان: منع الخروج من مجلد uploads
+        try { if (fs.existsSync(resolved)) fs.unlinkSync(resolved); } catch (e) { console.warn('⚠️ تعذّر حذف الملف المحلي:', e.message); }
+    }
+
     // ============ PUBLIC API ============
     app.get('/api/csrf-token', (req, res) => {
         const t = ensureCsrfToken(req, res);
@@ -1980,14 +2004,6 @@ function formatMaintenance(log) {
                     });
                 }
 
-                // ✅ Cloudinary
-                let cloudinaryNote;
-                try {
-                    cloudinaryNote = require('cloudinary').v2;
-                } catch (err) {
-                    return res.status(500).json({ success: false, error: 'Cloudinary غير متاح' });
-                }
-
                 // ✅ تنفيذ Multer يدوياً لالتقاط الأخطاء
                 uploadNoteFiles.array('files', 5)(req, res, async (err) => {
                     if (err) {
@@ -2021,44 +2037,16 @@ function formatMaintenance(log) {
                         // ✅ الملف الرئيسي = أول ملف
                         const mainFile = req.files[0];
 
-                        // ✅ رفع الملف الرئيسي
+                        // ✅ رفع الملف الرئيسي (تخزين محلي)
                         function uploadToCloudinary(file) {
-                            return new Promise((resolve, reject) => {
-                                let resourceType = 'raw';
-                                if (file.mimetype && file.mimetype.startsWith('image/')) {
-                                    resourceType = 'image';
-                                }
-
-                                const options = {
-                                    folder: 'marine/note-verbale',
-                                    resource_type: resourceType,
-                                    use_filename: true,
-                                    unique_filename: true
-                                };
-
-                                if (resourceType === 'image') {
-                                    options.transformation = [
-                                        { width: 2000, height: 2000, crop: 'limit' },
-                                        { quality: 'auto:good' }
-                                    ];
-                                }
-
-                                const stream = cloudinaryNote.uploader.upload_stream(
-                                    options,
-                                    (error, result) => {
-                                        if (error) return reject(error);
-                                        resolve(result);
-                                    }
-                                );
-                                stream.end(file.buffer);
-                            });
+                            return Promise.resolve(saveFileLocally(file, 'note-verbale'));
                         }
 
                         let cloudResult;
                         try {
                             cloudResult = await uploadToCloudinary(mainFile);
                         } catch (uploadErr) {
-                            console.error('❌ Cloudinary:', uploadErr.message);
+                            console.error('❌ حفظ الملف:', uploadErr.message);
                             return res.status(500).json({
                                 success: false,
                                 error: 'فشل رفع الملف: ' + uploadErr.message
@@ -2315,17 +2303,9 @@ function formatMaintenance(log) {
                     return res.status(404).json({ success: false, error: 'الوثيقة غير موجودة' });
                 }
 
-                // ✅ حذف الملف من Cloudinary
+                // ✅ حذف الملف المحلي
                 if (note.uploadedFile && note.uploadedFile.cloudinaryId) {
-                    try {
-                        const cloudinaryNote = require('cloudinary').v2;
-                        await cloudinaryNote.uploader.destroy(
-                            note.uploadedFile.cloudinaryId,
-                            { resource_type: 'auto', invalidate: true }
-                        );
-                    } catch (cErr) {
-                        console.warn('⚠️ Cloudinary delete failed:', cErr.message);
-                    }
+                    deleteLocalFile(note.uploadedFile.cloudinaryId);
                 }
 
                 const title = note.title;
@@ -2814,35 +2794,11 @@ function formatMaintenance(log) {
             return;
         }
 
-        let vesselCloudinary;
-        try {
-            vesselCloudinary = require('cloudinary').v2;
-            console.log('✅ [VESSELS] Cloudinary SDK loaded');
-        } catch (e) {
-            console.error('❌ [VESSELS] Cloudinary FAILED:', e.message);
-            return;
-        }
-
         const VESSEL_MAX_IMAGES = 10;
 
+        // ✅ تخزين محلي لصور المركبات (بديل Cloudinary)
         function uploadToCloudinary(file) {
-            return new Promise((resolve, reject) => {
-                const stream = vesselCloudinary.uploader.upload_stream(
-                    {
-                        folder: 'marine/vessels',
-                        resource_type: 'image',
-                        transformation: [
-                            { width: 1600, height: 1600, crop: 'limit' },
-                            { quality: 'auto:good' }
-                        ]
-                    },
-                    (error, result) => {
-                        if (error) return reject(error);
-                        resolve(result);
-                    }
-                );
-                stream.end(file.buffer);
-            });
+            return Promise.resolve(saveFileLocally(file, 'vessels'));
         }
 
         app.post('/api/vessels/:id/images',
@@ -2920,7 +2876,7 @@ function formatMaintenance(log) {
                     if (!img) return res.status(404).json({ success: false, error: 'الصورة غير موجودة' });
 
                     if (img.filename) {
-                        try { await vesselCloudinary.uploader.destroy(img.filename); } catch (e) {}
+                        deleteLocalFile(img.filename);
                     }
 
                     v.removeImage(req.params.imageId);
@@ -3407,9 +3363,10 @@ app.put('/api/vessels/:id', authenticateAccessToken, requirePermission('vessels:
     });
     app.post('/api/users', authenticateAccessToken, requirePermission('users:manage'), csrfProtection, async (req, res) => {
         try {
-            const { username, password, email, role, region, active } = req.body;
+            const { username, password, email, role, region, active, name } = req.body;
             const un = validateString(username, { required: true, min: 3, max: 50 });
             if (!un) return res.status(400).json({ success: false, error: 'اسم المستخدم مطلوب' });
+            const fullName = validateString(name, { max: 100 }) || un;
             if (!isStrongPassword(password))
                 return res.status(400).json({ success: false, error: 'كلمة المرور ضعيفة' });
             if (await User.findOne({ username: un }))
@@ -3421,7 +3378,7 @@ app.put('/api/vessels/:id', authenticateAccessToken, requirePermission('vessels:
             if (await User.findOne({ email: em }))
                 return res.status(400).json({ success: false, error: 'البريد موجود' });
             const u = await User.create({
-                id: randomId(8), username: un, password, email: em, name: un, role: r,
+                id: randomId(8), username: un, password, email: em, name: fullName, role: r,
                 region: validateString(region, { max: 100 }) || '',
                 isActive: active !== undefined ? Boolean(active) : true, tokenVersion: 0
             });
@@ -3440,7 +3397,7 @@ app.put('/api/vessels/:id', authenticateAccessToken, requirePermission('vessels:
             if (!q) return res.status(400).json({ success: false, error: 'معرّف غير صالح' });
             const u = await User.findOne(q);
             if (!u) return res.status(404).json({ success: false, error: 'غير موجود' });
-            const { username, email, role, region, active, password } = req.body;
+            const { username, email, role, region, active, password, name } = req.body;
             if (u.username === 'admin' && username && username !== 'admin')
                 return res.status(403).json({ success: false, error: 'لا يمكن تغيير الاسم الرئيسي' });
             if (normalizeRole(u.role) === 'admin' && active === false) {
@@ -3451,6 +3408,10 @@ app.put('/api/vessels/:id', authenticateAccessToken, requirePermission('vessels:
                 const un = validateString(username, { min: 3, max: 50 });
                 if (!un) return res.status(400).json({ success: false, error: 'اسم غير صالح' });
                 u.username = un;
+            }
+            if (name !== undefined) {
+                const fn = validateString(name, { max: 100 });
+                u.name = fn || u.username;
             }
             if (email) {
                 const em = validateEmail(email);
