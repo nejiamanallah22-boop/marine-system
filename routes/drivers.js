@@ -15,6 +15,15 @@ module.exports = function(app, deps) {
 
     console.log('🚗 [DRIVERS] Registering routes...');
 
+    // ⚙️ صلاحيات الإجراءات التفصيلية (تعديل/حذف) لكل مستخدم — قيد إضافي فوق نظام الأدوار العادي
+    function requireAction(action) {
+        return function (req, res, next) {
+            const h = app.locals.pageAccess;
+            if (!h || !h.requireAction) return next(); // النظام غير محمَّل بعد = لا قيد إضافي
+            return h.requireAction('drivers', action)(req, res, next);
+        };
+    }
+
     if (!Driver) {
         console.error('❌ [DRIVERS] Driver model is not loaded!');
         return;
@@ -31,7 +40,7 @@ module.exports = function(app, deps) {
         if (!vehicleId || typeof vehicleId !== 'string') return null;
         const clean = vehicleId.trim();
         if (!clean || clean.length > 100) return null;
-        
+
         // إذا كان ObjectId صالح (24 hex) → ابحث بـ _id
         if (/^[a-f0-9]{24}$/i.test(clean) && mongoose.Types.ObjectId.isValid(clean)) {
             return await Vehicle.findById(clean);
@@ -47,6 +56,7 @@ module.exports = function(app, deps) {
         '/api/vehicles/:vehicleId/drivers',
         authenticateAccessToken,
         requirePermission('vessels:read'),
+        requireAction('view'),
         async (req, res) => {
             try {
                 const { vehicleId } = req.params;
@@ -97,6 +107,7 @@ module.exports = function(app, deps) {
         '/api/vehicles/:vehicleId/drivers',
         authenticateAccessToken,
         requirePermission('vessels:update'),
+        requireAction('edit'),
         csrfProtection,
         async (req, res) => {
             try {
@@ -159,6 +170,7 @@ module.exports = function(app, deps) {
         '/api/vehicles/:vehicleId/drivers/:driverId',
         authenticateAccessToken,
         requirePermission('vessels:update'),
+        requireAction('edit'),
         csrfProtection,
         async (req, res) => {
             try {
@@ -204,6 +216,7 @@ module.exports = function(app, deps) {
         '/api/vehicles/:vehicleId/drivers/:driverId',
         authenticateAccessToken,
         requirePermission('vessels:update'),
+        requireAction('delete'),
         csrfProtection,
         async (req, res) => {
             try {
