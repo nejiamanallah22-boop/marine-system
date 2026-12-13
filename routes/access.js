@@ -47,12 +47,11 @@ const PAGES = [
 ];
 const KEYS = PAGES.map(p => p.key);
 
-/* ── الصفحات التي تدعم الصلاحيات التفصيلية (إجراءات)، وإجراءاتها الإضافية الخاصة ── */
-const ACTION_PAGES = {
-  fleet:   ['view', 'edit', 'delete', 'print', 'printLog', 'dispose'],
-  drivers: ['view', 'edit', 'delete', 'print', 'printLog'],
-  fuel:    ['view', 'edit', 'delete', 'print', 'printLog']
-};
+/* ── الصفحات التي تدعم الصلاحيات التفصيلية (إجراءات) — الآن تشمل كل صفحة في PAGES ── */
+const STANDARD_ACTIONS = ['view', 'edit', 'delete', 'print', 'printLog'];
+const EXTRA_ACTIONS = { fleet: ['dispose'] }; // إجراءات إضافية خاصة بصفحة بعينها
+const ACTION_PAGES = {};
+for (const p of PAGES) ACTION_PAGES[p.key] = STANDARD_ACTIONS.concat(EXTRA_ACTIONS[p.key] || []);
 // الإجراءات "قائمة سماح" (ممنوعة افتراضياً، لا تُمنح إلا صراحةً)
 const ALLOWLIST_ACTIONS = new Set(['print', 'printLog', 'dispose']);
 
