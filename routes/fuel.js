@@ -15,6 +15,7 @@ const FuelDocument = require('../models/FuelDocument');
 
 let authenticateAccessToken, csrfProtection, normalizeRole = r => String(r || '');
 let addLog = async () => {};
+let _app = null; // لصلاحيات الإجراءات التفصيلية (view/edit/delete) — تُقرأ عند كل طلب، بلا اعتماد على ترتيب تحميل الملفات
 const csrf = (req, res, next) => csrfProtection(req, res, next);
 
 const SERVER_VERSION = 'fuel-v8-3engines';
@@ -50,6 +51,13 @@ const canDelete = req => DELETE_ROLES.includes(roleOf(req));
 const validId = s => typeof s === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(s);
 const isOid = s => typeof s === 'string' && /^[a-f0-9]{24}$/i.test(s);
 const fail = (res, err, where) => { console.error('❌ [FUEL] ' + where + ':', err && err.message); res.status(500).json({ error: 'خطأ في الخادم' }); };
+
+// ⚙️ صلاحيات الإجراءات التفصيلية لكل مستخدم — قيد إضافي فوق نظام الأدوار أعلاه
+async function actionOk(req, action) {
+  const h = _app && _app.locals && _app.locals.pageAccess;
+  if (!h || !h.hasAction) return true; // النظام غير محمَّل بعد = لا قيد إضافي
+  try { return await h.hasAction(req.user, 'fuel', action); } catch (e) { return true; }
+}
 
 async function findVessel(boatId) {
   if (!validId(boatId)) return null;
@@ -237,7 +245,8 @@ async function runAudit(vessel, d, opts = {}) {
   const refHours = used.length > 1 ? used.reduce((x, y) => x + y, 0) : (used.length ? used[0] : 0);
   if (Math.abs(refHours - H) > 0.5) add('HOURS_MISMATCH', 'ساعات العمل (' + H + ') لا تطابق ' + (used.length > 1 ? 'مجموع ساعات عدّادات المحركات (' : 'ساعات العدّاد (') + r2(refHours) + ')');
 
-  if (tank > 0 && T + L > tank + 1) add('TANK_OVERFLOW', 'الباقي (' + T + ') + المطلوب (' + L + ') = ' + r2(T + L) + ' لتر يتجاوز سعة الخزان (' + tank + ')');
+  // ⚠️ تنبيه: حُذف فحص "تجاوز سعة الخزان" لأن سعة الخزان غالباً رقم تقديري يُدخله المستخدم يدوياً
+  // وليس قيمة مضبوطة بدقة، فلا يصلح أساساً لرفع علم غش أو عرض رسالة قاطعة.
 
   if (L * price > C + price) add('CARD_INSUFFICIENT', 'كلفة ' + L + ' لتر = ' + r3(L * price) + ' د.ت تتجاوز رصيد البطاقة ' + r3(C) + ' د.ت (= ' + r2(cardL) + ' لتر)');
 
@@ -265,10 +274,9 @@ async function runAudit(vessel, d, opts = {}) {
   const opening = prev ? (Number(prev.remainingTank) || 0) + cardLitersOf(prev) : null;
   const balance = checkBalance(d, opening);
   if (!balance.ok) {
+    const kind = balance.diff > 0 ? 'فائض' : 'نقص';
     add('BALANCE_MISMATCH',
-      'فرق غير مفسَّر: (بطاقة ' + r2(cardL) + ' + خزان ' + T + ' + مستهلكة ' + Actual + ') = ' + balance.left +
-      ' لتر، بينما (مرحَّل ' + balance.opening + ' + مقرر ' + d.quota + ') = ' + balance.right +
-      ' لتر — الفرق ' + balance.diff + ' لتر');
+      'هناك ' + kind + ' غير مفسَّر في الكمية مقداره ' + Math.abs(balance.diff) + ' لتر بين ما تمّ الإبلاغ عنه (البطاقة والخزان والمستهلكة) وما يُفترض حسابياً (المرحَّل والمقرر).');
   }
   [['right', 'الأيمن'], ['center', 'الأوسط'], ['left', 'الأيسر']].forEach(([side, label]) => {
     const cur = d.engines[side]; if (!cur) return;
@@ -389,6 +397,7 @@ router.get('/standards/:boatId', async (req, res) => {
 router.post('/documents', csrf, async (req, res) => {
   try {
     if (!canWrite(req)) return res.status(403).json({ error: 'ليس لديك صلاحية التسجيل' });
+    if (!(await actionOk(req, 'edit'))) return res.status(403).json({ error: 'ليس لديك صلاحية التسجيل (صلاحية مخصّصة)' });
     const b = req.body || {};
     const v = await findVessel(String(b.boatId || ''));
     if (!v || !allowed(req, v)) return res.status(404).json({ error: 'المركب غير موجود' });
@@ -412,6 +421,7 @@ router.post('/documents', csrf, async (req, res) => {
 router.put('/documents/:docId', csrf, async (req, res) => {
   try {
     if (!canWrite(req)) return res.status(403).json({ error: 'ليس لديك صلاحية التعديل' });
+    if (!(await actionOk(req, 'edit'))) return res.status(403).json({ error: 'ليس لديك صلاحية التعديل (صلاحية مخصّصة)' });
     const found = await getDoc(req, res); if (!found) return;
     const { doc, v } = found;
     const p = parseDoc(req.body || {}, v); if (p.err) return res.status(400).json({ error: p.err });
@@ -437,6 +447,7 @@ router.put('/documents/:docId', csrf, async (req, res) => {
 router.delete('/documents/:docId', csrf, async (req, res) => {
   try {
     if (!canDelete(req)) return res.status(403).json({ error: 'الحذف للمسؤول والمدير فقط' });
+    if (!(await actionOk(req, 'delete'))) return res.status(403).json({ error: 'ليس لديك صلاحية الحذف (صلاحية مخصّصة)' });
     const found = await getDoc(req, res); if (!found) return;
     const { doc, v } = found;
     await FuelDocument.deleteOne({ _id: doc._id });
@@ -557,6 +568,7 @@ router.get('/compare-vessel/:boatId', async (req, res) => {
 });
 
 module.exports = function (app, middlewares) {
+  _app = app;
   authenticateAccessToken = middlewares.authenticateAccessToken;
   csrfProtection = middlewares.csrfProtection;
   if (typeof middlewares.normalizeRole === 'function') normalizeRole = middlewares.normalizeRole;
