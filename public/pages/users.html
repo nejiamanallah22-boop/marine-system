@@ -329,6 +329,12 @@
         .perm-page input { width: 16px; height: 16px; accent-color: #e6b31e; flex-shrink: 0; }
         .perm-page.on { border-color: rgba(74,222,128,.4); background: rgba(74,222,128,.08); color: #4ade80; }
         .perm-page.lock::after { content: '🔒'; margin-inline-start: auto; font-size: 12px; }
+        .act-page { border: 1px solid rgba(255,255,255,.08); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; background: rgba(255,255,255,.02); }
+        .act-page strong { display: block; margin-bottom: 8px; font-size: 13px; color: #f5d76e; }
+        .act-row { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+        .act-chk { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: rgba(255,255,255,.65); cursor: pointer; }
+        .act-chk input { width: 15px; height: 15px; accent-color: #e6b31e; }
+        .act-chk.print-action { color: #fca5a5; }
         .pg-chip { display: inline-block; margin: 2px; padding: 2px 9px; border-radius: 20px; font-size: 11px; font-weight: 600; background: rgba(74,222,128,.12); color: #4ade80; white-space: nowrap; }
         .pg-chip.lock { background: rgba(248,113,113,.14); color: #f87171; }
         .pg-chip.all { background: rgba(230,179,30,.15); color: #f5d76e; }
@@ -855,6 +861,14 @@
                     <div id="permAdminNote" class="form-hint" style="display:none;margin-top:8px">👑 المسؤول يملك كل الصفحات دائماً.</div>
                 </div>
 
+                <!-- ⚙️ صلاحيات الإجراءات التفصيلية لكل صفحة -->
+                <div class="perm-box" id="actionsBox" style="display:none">
+                    <h4>⚙️ صلاحيات الإجراءات (لكل صفحة)</h4>
+                    <span class="form-hint">حدّد لهذا المستخدم بدقة: مشاهدة، تعديل، حذف، طباعة، وطباعة السجل — لكل صفحة على حدة. 🖨️ الطباعة وطباعة السجل مُعطَّلتان افتراضياً ولا تُفعَّلان إلا إذا اخترتهما هنا صراحةً.</span>
+                    <div id="actionsPages"></div>
+                    <div id="actionsAdminNote" class="form-hint" style="display:none;margin-top:8px">👑 المسؤول يملك كل الصلاحيات دائماً.</div>
+                </div>
+
                 <input type="hidden" id="userId" value="">
             </div>
 
@@ -1250,6 +1264,18 @@
         var permAvailable = false;
         var permMode = 'default';
 
+        // ⚙️ صلاحيات الإجراءات التفصيلية (مشاهدة/تعديل/حذف/طباعة/طباعة السجل) لكل صفحة
+        var ACTION_PAGES = [
+            { key: 'fleet',   label: '🚢 الأسطول البحري', extra: ['dispose'] },
+            { key: 'drivers', label: '🚗 السواقون' },
+            { key: 'fuel',    label: '⛽ المحروقات' }
+        ];
+        var ACTION_LABELS = {
+            view: '👁️ مشاهدة', edit: '✏️ تعديل', delete: '🗑️ حذف',
+            print: '🖨️ طباعة', printLog: '📜 طباعة السجل', dispose: '⚠️ الطرح (سحب من الخدمة)'
+        };
+        var PRINT_ACTIONS = ['print', 'printLog', 'dispose']; // مُعطَّلة افتراضياً — لا تُمنح إلا صراحةً
+
         async function loadPermissions() {
             permAvailable = false; permMap = {}; permPagesList = [];
             try {
@@ -1302,11 +1328,46 @@
             setPermMode(mode);
         }
 
+        function renderActionsForm(userId, role) {
+            var box = $('actionsBox'); if (!box) return;
+            var admin = role === 'admin';
+            box.style.display = permAvailable ? '' : 'none';
+            var note = $('actionsAdminNote'); if (note) note.style.display = admin ? '' : 'none';
+            var wrap = $('actionsPages'); if (!wrap) return;
+            wrap.style.display = admin ? 'none' : '';
+            if (admin) { wrap.innerHTML = ''; return; }
+            var u = userId ? permMap[String(userId)] : null;
+            var saved = (u && u.actions) || {};
+            wrap.innerHTML = ACTION_PAGES.map(function(p) {
+                var keys = ['view', 'edit', 'delete', 'print', 'printLog'].concat(p.extra || []);
+                var cur = saved[p.key] || {};
+                var boxes = keys.map(function(k) {
+                    var isPrintType = PRINT_ACTIONS.indexOf(k) !== -1;
+                    // الطباعة/طباعة السجل/الطرح: معطَّلة افتراضياً، لا تُفعَّل إلا صراحةً. الباقي: مفعَّل افتراضياً إلا إذا عُطِّل صراحةً.
+                    var checked = isPrintType ? (cur[k] === true) : (cur[k] !== false);
+                    return '<label class="act-chk' + (isPrintType ? ' print-action' : '') + '">' +
+                        '<input type="checkbox" data-page="' + escapeHtml(p.key) + '" data-action="' + k + '"' + (checked ? ' checked' : '') + '> ' +
+                        ACTION_LABELS[k] + '</label>';
+                }).join('');
+                return '<div class="act-page"><strong>' + escapeHtml(p.label) + '</strong><div class="act-row">' + boxes + '</div></div>';
+            }).join('');
+        }
+
+        function collectActions() {
+            var out = {};
+            Array.prototype.forEach.call(document.querySelectorAll('#actionsPages input[data-page]'), function(i) {
+                var pk = i.getAttribute('data-page'), ak = i.getAttribute('data-action');
+                if (!out[pk]) out[pk] = {};
+                out[pk][ak] = i.checked;
+            });
+            return out;
+        }
+
         async function savePermissions(userId) {
             if (!permAvailable || !userId) return true;
             var role = normalizeRole($('userRole') ? $('userRole').value : 'viewer');
             if (role === 'admin') return true;
-            var body = { mode: permMode };
+            var body = { mode: permMode, actions: collectActions() };
             if (permMode === 'custom') {
                 body.pages = Array.prototype.map.call(document.querySelectorAll('#permPages input:checked'), function(i) { return i.value; });
             }
@@ -1543,6 +1604,7 @@
             el = $('userStatus'); if (el) el.value = 'active';
             el = $('userRegionFree'); if (el) { el.value = ''; el.style.display = 'none'; }
             renderPermForm(null, 'viewer');
+            renderActionsForm(null, 'viewer');
             el = $('formTitle'); if (el) el.textContent = '➕ إضافة مستخدم جديد';
             el = $('passwordRequired'); if (el) el.textContent = '*';
 
@@ -1611,6 +1673,7 @@
             if (el) el.value = user.active !== false ? 'active' : 'inactive';
 
             renderPermForm(normalizedId, normalizeRole(user.role));
+            renderActionsForm(normalizedId, normalizeRole(user.role));
 
             el = $('passwordRequired');
             if (el) el.textContent = '(اتركها فارغة إذا لم ترد تغييرها)';
@@ -1905,6 +1968,7 @@
             addSafeListener($('userRole'), 'change', function() {
                 var id = normalizeId($('userId') ? $('userId').value : '');
                 renderPermForm(id, normalizeRole(this.value));
+                renderActionsForm(id, normalizeRole(this.value));
             });
 
             addSafeListener($('userForm'), 'keydown', function(event) {
