@@ -1354,6 +1354,16 @@ function requireOneOf(...perms) {
     };
 }
 function isAdminUser(u) { return u && normalizeRole(u.role) === 'admin'; }
+
+// ⚙️ صلاحيات الإجراءات التفصيلية (مشاهدة/تعديل/حذف/طباعة/طباعة السجل/طرح) لكل مستخدم —
+// قيد إضافي فوق نظام الأدوار أعلاه. تُقرأ app.locals.pageAccess عند كل طلب (بلا اعتماد على ترتيب تحميل الملفات).
+function requirePageAction(page, action) {
+    return (req, res, next) => {
+        const h = app.locals.pageAccess;
+        if (!h || !h.requireAction) return next(); // النظام غير محمَّل بعد = لا قيد إضافي
+        return h.requireAction(page, action)(req, res, next);
+    };
+}
 function requireAdmin(req, res, next) {
     if (!isAdminUser(req.user))
         return res.status(403).json({ success: false, error: 'للمسؤول فقط', code: 'ADMIN_ONLY' });
@@ -3069,7 +3079,7 @@ function formatMaintenance(log) {
         } catch (e) { res.status(500).json({ success: false, error: 'خطأ' }); }
     });
 
-app.put('/api/vessels/:id', authenticateAccessToken, requirePermission('vessels:update'), csrfProtection, async (req, res) => {
+app.put('/api/vessels/:id', authenticateAccessToken, requirePermission('vessels:update'), requirePageAction('fleet', 'edit'), csrfProtection, async (req, res) => {
     try {
         const q = buildIdQuery(req.params.id);
         if (!q) return res.status(400).json({ success: false, error: 'معرّف غير صالح' });
@@ -3180,7 +3190,7 @@ app.put('/api/vessels/:id', authenticateAccessToken, requirePermission('vessels:
 
  
 
-    app.delete('/api/vessels/:id', authenticateAccessToken, requirePermission('vessels:delete'), csrfProtection, async (req, res) => {
+    app.delete('/api/vessels/:id', authenticateAccessToken, requirePermission('vessels:delete'), requirePageAction('fleet', 'delete'), csrfProtection, async (req, res) => {
         try {
             const q = buildIdQuery(req.params.id);
             if (!q) return res.status(400).json({ success: false, error: 'معرّف غير صالح' });
